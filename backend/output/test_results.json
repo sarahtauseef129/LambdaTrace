@@ -1,0 +1,151 @@
+{
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "tests": [
+    {
+      "test_id": "TC-ING-01",
+      "name": "OSV Vulnerability Lookup & Response Parsing",
+      "subsystem": "Vulnerability Ingestion",
+      "status": "PASS",
+      "duration_ms": 1794.21,
+      "error": null
+    },
+    {
+      "test_id": "TC-ING-02",
+      "name": "CVSS Vector Parsing & v3 Preference Policy",
+      "subsystem": "Vulnerability Ingestion",
+      "status": "PASS",
+      "duration_ms": 0.06,
+      "error": null
+    },
+    {
+      "test_id": "TC-ING-03",
+      "name": "EPSS Exploitation Likelihood Batch Retrieval",
+      "subsystem": "Vulnerability Ingestion",
+      "status": "PASS",
+      "duration_ms": 1761.6,
+      "error": null
+    },
+    {
+      "test_id": "TC-ING-04",
+      "name": "NVD Local Cache Verification & Persistence",
+      "subsystem": "Vulnerability Ingestion",
+      "status": "PASS",
+      "duration_ms": 14.88,
+      "error": null
+    },
+    {
+      "test_id": "TC-GRP-01",
+      "name": "Graph Node Taxonomy & Entity Schemas",
+      "subsystem": "Security Graph",
+      "status": "PASS",
+      "duration_ms": 0.05,
+      "error": null
+    },
+    {
+      "test_id": "TC-GRP-02",
+      "name": "Shared Layer Multi-Function Propagation",
+      "subsystem": "Security Graph",
+      "status": "PASS",
+      "duration_ms": 0.06,
+      "error": null
+    },
+    {
+      "test_id": "TC-GRP-03",
+      "name": "IAM Privilege Classification & Wildcard Detection",
+      "subsystem": "Security Graph",
+      "status": "PASS",
+      "duration_ms": 0.05,
+      "error": null
+    },
+    {
+      "test_id": "TC-GRP-04",
+      "name": "Sensitive Cloud Resource Reachability Traversal",
+      "subsystem": "Security Graph",
+      "status": "PASS",
+      "duration_ms": 0.05,
+      "error": null
+    },
+    {
+      "test_id": "TC-PRIO-01",
+      "name": "Finding Normalization & 1-to-1 Mapping",
+      "subsystem": "Prioritization Engine",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "error": null
+    },
+    {
+      "test_id": "TC-PRIO-02",
+      "name": "Cross-Scenario Package Context Isolation",
+      "subsystem": "Prioritization Engine",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "error": null
+    },
+    {
+      "test_id": "TC-PRIO-03",
+      "name": "Contained Public Function Demotion Verification",
+      "subsystem": "Prioritization Engine",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "error": null
+    },
+    {
+      "test_id": "TC-PRIO-04",
+      "name": "Score Normalization & Range Verification [0, 100]",
+      "subsystem": "Prioritization Engine",
+      "status": "PASS",
+      "duration_ms": 0.02,
+      "error": null
+    },
+    {
+      "test_id": "TC-PRIO-05",
+      "name": "Automated Triage Explanation String Generation",
+      "subsystem": "Prioritization Engine",
+      "status": "PASS",
+      "duration_ms": 0.02,
+      "error": null
+    },
+    {
+      "test_id": "TC-API-01",
+      "name": "API Health & Architecture Summary Endpoints",
+      "subsystem": "API & Presentation",
+      "status": "PASS",
+      "duration_ms": 69.26,
+      "error": null
+    },
+    {
+      "test_id": "TC-API-02",
+      "name": "Vulnerability Filtering Query Parameters",
+      "subsystem": "API & Presentation",
+      "status": "PASS",
+      "duration_ms": 20.46,
+      "error": null
+    },
+    {
+      "test_id": "TC-API-03",
+      "name": "Priorities Ranking Endpoint & Method Dispatch",
+      "subsystem": "API & Presentation",
+      "status": "PASS",
+      "duration_ms": 45.38,
+      "error": null
+    },
+    {
+      "test_id": "TC-API-04",
+      "name": "CVE Blast-Radius Trace & Propagation Path Endpoint",
+      "subsystem": "API & Presentation",
+      "status": "PASS",
+      "duration_ms": 12.92,
+      "error": null
+    },
+    {
+      "test_id": "TC-API-05",
+      "name": "API Error Handling (HTTP 404 & 422 Validation)",
+      "subsystem": "API & Presentation",
+      "status": "PASS",
+      "duration_ms": 17.62,
+      "error": null
+    }
+  ]
+}
