@@ -1,0 +1,4 @@
+method,label,spearman_vs_ref,kendall_vs_ref,ndcg@3,precision@3,ndcg@5,precision@5,ndcg@10,precision@10
+cvss,CVSS only,0.649,0.559,0.831,0.667,0.719,0.4,0.795,0.5
+cvss_epss,CVSS + EPSS,0.604,0.485,0.598,0.333,0.634,0.4,0.698,0.4
+arch,Architecture-aware,0.902,0.777,1.0,1.0,1.0,1.0,0.957,0.7

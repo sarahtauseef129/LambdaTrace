@@ -1,0 +1,35 @@
+id,cve_id,scenario,component,package,relevance,impact,exposure,reference_priority,reference_level,justification
+CVE-2026-97689|common-utils-layer|urllib3==1.24.1,CVE-2026-97689,scenario_b,common-utils-layer,urllib3==1.24.1,3,3,3,3,High,High CVSS (8.9) deployed in a shared layer affecting multiple functions with public ingress; wide blast radius.
+CVE-2024-3651|scenario-c-func|idna==2.7,CVE-2024-3651,scenario_c,scenario-c-func,idna==2.7,3,3,1,3,High,"High CVSS (7.5) in function with wildcard IAM permissions (*, s3:*, dynamodb:*) accessing sensitive DynamoDB Users table and S3."
+CVE-2023-43804|common-utils-layer|urllib3==1.24.1,CVE-2023-43804,scenario_b,common-utils-layer,urllib3==1.24.1,3,3,3,3,High,High CVSS (8.1) cookie-leakage vulnerability deployed in shared layer used by public API function.
+CVE-2026-21441|common-utils-layer|urllib3==1.24.1,CVE-2026-21441,scenario_b,common-utils-layer,urllib3==1.24.1,3,3,3,3,High,CVSS 7.5 deployed in shared layer; affects multiple execution runtimes with public ingress.
+CVE-2019-11324|common-utils-layer|urllib3==1.24.1,CVE-2019-11324,scenario_b,common-utils-layer,urllib3==1.24.1,3,3,3,3,High,CVSS 7.5 SSL verification flaw in shared layer propagating to public functions.
+CVE-2025-66418|common-utils-layer|urllib3==1.24.1,CVE-2025-66418,scenario_b,common-utils-layer,urllib3==1.24.1,3,3,3,3,High,CVSS 7.5 in shared layer deployed to multiple downstream functions.
+CVE-2025-66471|common-utils-layer|urllib3==1.24.1,CVE-2025-66471,scenario_b,common-utils-layer,urllib3==1.24.1,3,3,3,3,High,CVSS 7.5 in shared layer with public ingress.
+CVE-2026-45409|scenario-c-func|idna==2.7,CVE-2026-45409,scenario_c,scenario-c-func,idna==2.7,2,3,1,3,High,"Moderate CVSS (5.3) but function holds full wildcard IAM (*, s3:*, dynamodb:*) to sensitive customer stores."
+CVE-2020-26137|common-utils-layer|urllib3==1.24.1,CVE-2020-26137,scenario_b,common-utils-layer,urllib3==1.24.1,2,2,3,2,Medium,CVSS 6.5 CRLF injection in shared layer with public API ingress.
+CVE-2024-37891|common-utils-layer|urllib3==1.24.1,CVE-2024-37891,scenario_b,common-utils-layer,urllib3==1.24.1,2,2,3,2,Medium,CVSS 6.5 proxy authorization header flaw in shared layer.
+CVE-2019-11236|common-utils-layer|urllib3==1.24.1,CVE-2019-11236,scenario_b,common-utils-layer,urllib3==1.24.1,2,2,3,2,Medium,CVSS 6.1 CRLF injection in shared layer used by public functions.
+CVE-2018-25091|common-utils-layer|urllib3==1.24.1,CVE-2018-25091,scenario_b,common-utils-layer,urllib3==1.24.1,2,2,3,2,Medium,CVSS 6.1 in shared layer with public ingress.
+CVE-2025-50181|common-utils-layer|urllib3==1.24.1,CVE-2025-50181,scenario_b,common-utils-layer,urllib3==1.24.1,2,2,3,2,Medium,CVSS 6.1 in shared layer.
+CVE-2026-44431|common-utils-layer|urllib3==1.24.1,CVE-2026-44431,scenario_b,common-utils-layer,urllib3==1.24.1,2,2,3,2,Medium,CVSS 5.3 in shared layer.
+CVE-2018-18074|scenario-a-func|requests==2.19.0,CVE-2018-18074,scenario_a,scenario-a-func,requests==2.19.0,3,1,3,2,Medium,"High CVSS (7.5) and high EPSS (0.074) in public function, but function has zero cloud IAM permissions or resources."
+CVE-2026-97689|scenario-a-func|urllib3==1.23,CVE-2026-97689,scenario_a,scenario-a-func,urllib3==1.23,3,1,3,2,Medium,"High CVSS (8.9) in public function, but zero IAM privileges and no cloud resource access; contained blast radius."
+CVE-2023-43804|scenario-a-func|urllib3==1.23,CVE-2023-43804,scenario_a,scenario-a-func,urllib3==1.23,3,1,3,2,Medium,"CVSS 8.1 in public function, but contained execution boundary."
+CVE-2026-21441|scenario-a-func|urllib3==1.23,CVE-2026-21441,scenario_a,scenario-a-func,urllib3==1.23,2,1,3,2,Medium,CVSS 7.5 in public function with zero IAM capabilities.
+CVE-2019-11324|scenario-a-func|urllib3==1.23,CVE-2019-11324,scenario_a,scenario-a-func,urllib3==1.23,2,1,3,2,Medium,CVSS 7.5 in isolated public function.
+CVE-2024-3651|scenario-a-func|idna==2.7,CVE-2024-3651,scenario_a,scenario-a-func,idna==2.7,2,1,3,2,Medium,CVSS 7.5 in isolated public function.
+CVE-2025-66471|scenario-a-func|urllib3==1.23,CVE-2025-66471,scenario_a,scenario-a-func,urllib3==1.23,2,1,3,2,Medium,CVSS 7.5 in isolated public function.
+CVE-2023-45803|common-utils-layer|urllib3==1.24.1,CVE-2023-45803,scenario_b,common-utils-layer,urllib3==1.24.1,1,1,3,1,Low,Low CVSS (4.2) and low EPSS (0.005) in shared layer.
+CVE-2020-26137|scenario-a-func|urllib3==1.23,CVE-2020-26137,scenario_a,scenario-a-func,urllib3==1.23,2,1,3,1,Low,Moderate CVSS (6.5) in isolated single function with zero cloud permissions.
+CVE-2023-32681|scenario-a-func|requests==2.19.0,CVE-2023-32681,scenario_a,scenario-a-func,requests==2.19.0,2,1,3,1,Low,CVSS 6.1 in isolated single function.
+CVE-2024-37891|scenario-a-func|urllib3==1.23,CVE-2024-37891,scenario_a,scenario-a-func,urllib3==1.23,1,1,3,1,Low,CVSS 6.5 in isolated function with no sensitive assets.
+CVE-2019-11236|scenario-a-func|urllib3==1.23,CVE-2019-11236,scenario_a,scenario-a-func,urllib3==1.23,1,1,3,1,Low,CVSS 6.1 in isolated function.
+CVE-2018-25091|scenario-a-func|urllib3==1.23,CVE-2018-25091,scenario_a,scenario-a-func,urllib3==1.23,1,1,3,1,Low,CVSS 6.1 in isolated function.
+CVE-2025-50181|scenario-a-func|urllib3==1.23,CVE-2025-50181,scenario_a,scenario-a-func,urllib3==1.23,1,1,3,1,Low,CVSS 6.1 in isolated function.
+CVE-2024-35195|scenario-a-func|requests==2.19.0,CVE-2024-35195,scenario_a,scenario-a-func,requests==2.19.0,1,1,3,1,Low,CVSS 5.6 in isolated function.
+CVE-2024-47081|scenario-a-func|requests==2.19.0,CVE-2024-47081,scenario_a,scenario-a-func,requests==2.19.0,1,1,3,1,Low,CVSS 5.3 in isolated function.
+CVE-2026-25645|scenario-a-func|requests==2.19.0,CVE-2026-25645,scenario_a,scenario-a-func,requests==2.19.0,1,1,3,1,Low,CVSS 5.5 in isolated function.
+CVE-2026-45409|scenario-a-func|idna==2.7,CVE-2026-45409,scenario_a,scenario-a-func,idna==2.7,1,1,3,1,Low,CVSS 5.3 in isolated function with no permissions.
+CVE-2026-44431|scenario-a-func|urllib3==1.23,CVE-2026-44431,scenario_a,scenario-a-func,urllib3==1.23,1,1,3,1,Low,CVSS 5.3 in isolated function with no permissions.
+CVE-2023-45803|scenario-a-func|urllib3==1.23,CVE-2023-45803,scenario_a,scenario-a-func,urllib3==1.23,1,1,3,1,Low,CVSS 4.2 in isolated function with no permissions.
