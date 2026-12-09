@@ -243,6 +243,16 @@
       max-width: 1240px;
       margin: 24px auto 48px;
       padding: 0 20px;
+      transition: opacity .15s ease;
+    }
+    main.is-loading { opacity: .72; }
+    .view-enter { animation: viewEnter .18s ease-out; }
+    @keyframes viewEnter {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      main, .view-enter { transition: none; animation: none; }
     }
     .page-head {
       display: flex;
@@ -1454,8 +1464,8 @@
           }
           const byId = Object.fromEntries(all.arch.map((i) => [i.id, i]));
           const t = top('arch');
-          const colors = ['#64748b', '#ff2a55', isDark ? '#b4ff39' : '#65a30d'];
           const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          const colors = ['#64748b', '#ff2a55', isDark ? '#b4ff39' : '#65a30d'];
           const tickColor = isDark ? '#cbd5e1' : '#334155';
           const gridColor = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(15, 23, 42, 0.08)';
           charts.push(new Chart($('#cv'), {
@@ -1519,7 +1529,10 @@
     /* ========================================================================
        ROUTER & LIVE API HEALTH CHECK
        ======================================================================== */
+    let routeSeq = 0;
+
     async function route() {
+      const seq = ++routeSeq;
       const [rawPage, ...rest] = (location.hash || '#overview').slice(1).split('/');
       const page = pages[rawPage] ? rawPage : 'overview';
       const arg = decodeURIComponent(rest.join('/'));
@@ -1531,16 +1544,31 @@
         else a.removeAttribute('aria-current');
       });
 
-      charts.forEach((c) => c.destroy());
-      charts = [];
-
       setApiStatus('busy', 'Loading…');
-      app.innerHTML = loadingView('Loading view data…');
+      app.classList.add('is-loading');
+
+      // Only replace content with a spinner if the request actually takes > 180ms (prevents fast-load flash)
+      const slowTimer = setTimeout(() => {
+        if (seq === routeSeq) app.innerHTML = loadingView('Loading view data…');
+      }, 180);
 
       try {
-        app.innerHTML = await pages[page](arg);
+        const html = await pages[page](arg);
+        if (seq !== routeSeq) return;
+        clearTimeout(slowTimer);
+
+        charts.forEach((c) => c.destroy());
+        charts = [];
+
+        app.classList.remove('is-loading', 'view-enter');
+        void app.offsetWidth; // restart subtle enter transition
+        app.innerHTML = html;
+        app.classList.add('view-enter');
         setApiStatus('ok', 'API Connected');
       } catch (e) {
+        if (seq !== routeSeq) return;
+        clearTimeout(slowTimer);
+        app.classList.remove('is-loading');
         setApiStatus('err', 'API Offline');
         app.innerHTML = `<div class="alert alert-err">
           <div>
