@@ -26,10 +26,13 @@
       --primary-hover: #1e40af;
       --primary-soft: #eff6ff;
 
-      --crit-bg: #fef2f2; --crit-ink: #b91c1c; --crit-bd: #fecaca;
+      --neon-red: #ff1744;
+      --acid-lime: #a3e635;
+
+      --crit-bg: #fff0f3; --crit-ink: #d50032; --crit-bd: #ff6b8b;
       --high-bg: #fff7ed; --high-ink: #c2410c; --high-bd: #fed7aa;
       --med-bg:  #fefce8; --med-ink:  #a16207; --med-bd:  #fde68a;
-      --low-bg:  #ecfdf5; --low-ink:  #047857; --low-bd:  #a7f3d0;
+      --low-bg:  #f4fce3; --low-ink:  #3f6212; --low-bd:  #bef264;
       --neu-bg:  #f1f5f9; --neu-ink:  #334155; --neu-bd:  #cbd5e1;
 
       --radius-sm: 6px;
@@ -60,16 +63,19 @@
 
       --nav-bg: #070b14;
       --nav-ink: #cbd5e1;
-      --nav-active: #60a5fa;
+      --nav-active: #b4ff39;
 
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --primary-soft: rgba(59, 130, 246, .16);
+      --primary: #b4ff39;
+      --primary-hover: #caff6b;
+      --primary-soft: rgba(180, 255, 57, .14);
 
-      --crit-bg: rgba(239, 68, 68, .15); --crit-ink: #fca5a5; --crit-bd: rgba(239, 68, 68, .35);
-      --high-bg: rgba(249, 115, 22, .15); --high-ink: #fdba74; --high-bd: rgba(249, 115, 22, .35);
-      --med-bg:  rgba(234, 179, 8, .15);  --med-ink:  #fde047; --med-bd:  rgba(234, 179, 8, .35);
-      --low-bg:  rgba(16, 185, 129, .15); --low-ink:  #6ee7b7; --low-bd:  rgba(16, 185, 129, .35);
+      --neon-red: #ff2a55;
+      --acid-lime: #b4ff39;
+
+      --crit-bg: rgba(255, 42, 85, .16); --crit-ink: #ff4d73; --crit-bd: rgba(255, 42, 85, .55);
+      --high-bg: rgba(249, 115, 22, .16); --high-ink: #fdba74; --high-bd: rgba(249, 115, 22, .45);
+      --med-bg:  rgba(234, 179, 8, .15);  --med-ink:  #fde047; --med-bd:  rgba(234, 179, 8, .4);
+      --low-bg:  rgba(180, 255, 57, .14); --low-ink:  #b4ff39; --low-bd:  rgba(180, 255, 57, .5);
       --neu-bg:  #1e293b; --neu-ink: #cbd5e1; --neu-bd: #334155;
 
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
@@ -225,8 +231,8 @@
       width: 8px; height: 8px; border-radius: 50%;
       background: #94a3b8;
     }
-    .dot.ok { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .22); }
-    .dot.err { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .22); }
+    .dot.ok { background: var(--acid-lime); box-shadow: 0 0 8px rgba(180, 255, 57, .65); }
+    .dot.err { background: var(--neon-red); box-shadow: 0 0 8px rgba(255, 42, 85, .65); }
     .dot.busy { background: #f59e0b; animation: pulse 1.2s infinite; }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
 
@@ -405,6 +411,9 @@
     }
     .btn:active { transform: translateY(1px); }
     .btn-primary { background: var(--primary); color: #fff; }
+    [data-theme="dark"] .btn-primary { color: #0b1120; box-shadow: 0 0 12px rgba(180, 255, 57, .25); }
+    [data-theme="dark"] .tag.crit { box-shadow: 0 0 10px rgba(255, 42, 85, .18); }
+    [data-theme="dark"] .tag.low { box-shadow: 0 0 10px rgba(180, 255, 57, .14); }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
     .btn-secondary:hover { background: var(--surface-alt); border-color: var(--muted); }
@@ -721,10 +730,10 @@
     }
 
     function severityTier(score) {
-      if (score >= 70) return { label: 'Critical', cls: 'crit', color: '#dc2626' };
-      if (score >= 50) return { label: 'High',     cls: 'high', color: '#ea580c' };
-      if (score >= 30) return { label: 'Medium',   cls: 'med',  color: '#ca8a04' };
-      return                  { label: 'Low',      cls: 'low',  color: '#059669' };
+      if (score >= 70) return { label: 'Critical', cls: 'crit', color: '#ff2a55' };
+      if (score >= 50) return { label: 'High',     cls: 'high', color: '#fb923c' };
+      if (score >= 30) return { label: 'Medium',   cls: 'med',  color: '#facc15' };
+      return                  { label: 'Low',      cls: 'low',  color: '#84cc16' };
     }
 
     function scoreMeter(score) {
@@ -765,13 +774,13 @@
        SVG SECURITY GRAPH RENDERER (Consistent Legend, Interactive Hover)
        ======================================================================== */
     const TC = {
-      vulnerability: '#dc2626',
-      package: '#d97706',
-      layer: '#7c3aed',
-      trigger: '#0d9488',
-      function: '#1d4ed8',
-      iam_role: '#475569',
-      resource: '#15803d'
+      vulnerability: '#ff2a55',
+      package: '#f59e0b',
+      layer: '#8b5cf6',
+      trigger: '#14b8a6',
+      function: '#3b82f6',
+      iam_role: '#64748b',
+      resource: '#65a30d'
     };
     const TN = {
       vulnerability: 'Vulnerability',
@@ -1445,7 +1454,7 @@
           }
           const byId = Object.fromEntries(all.arch.map((i) => [i.id, i]));
           const t = top('arch');
-          const colors = ['#94a3b8', '#d97706', '#1d4ed8'];
+          const colors = ['#64748b', '#ff2a55', isDark ? '#b4ff39' : '#65a30d'];
           const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
           const tickColor = isDark ? '#cbd5e1' : '#334155';
           const gridColor = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(15, 23, 42, 0.08)';
