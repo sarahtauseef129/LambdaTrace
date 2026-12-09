@@ -1,176 +1,1465 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LambdaGuard</title>
-<style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mut:#667085;--line:#e3e6ea;--acc:#2f5fd0;--red:#c0392b;--grn:#1e8e5a;--amb:#b7791f}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:var(--ink);color:#fff;padding:0 24px;display:flex;align-items:center;gap:28px;flex-wrap:wrap}
-header b{font-size:17px;padding:14px 0}nav a{color:#c9d1dc;text-decoration:none;padding:16px 4px;display:inline-block;margin-right:14px;border-bottom:3px solid transparent}
-nav a.on{color:#fff;border-color:#6d97ff}main{max-width:1150px;margin:24px auto;padding:0 20px}
-h2{margin:0 0 4px}p.sub{color:var(--mut);margin:0 0 18px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.card .n{font-size:28px;font-weight:700}.card .l{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
-table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-th{background:#eef1f5;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);cursor:pointer;white-space:nowrap}
-tr.row{cursor:pointer}tr.row:hover{background:#f3f6fb}tr.det td{background:#fafbfd;color:#394150}
-.tw{overflow-x:auto}.bar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-input,select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
-.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;margin:0 4px 4px 0;background:#eef1f5;color:#394150}
-.pub{background:#fde8e6;color:var(--red)}.prv{background:#e3f5ec;color:var(--grn)}.hi{background:#fdf0d9;color:var(--amb)}
-.up{color:var(--grn);font-weight:600}.dn{color:var(--red);font-weight:600}.mut{color:var(--mut)}
-.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-button{padding:7px 14px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:inherit;cursor:pointer}
-.path{font:12px ui-monospace,Consolas,monospace;padding:4px 0}h3{margin:20px 0 8px}
-code{background:#eef1f5;padding:1px 5px;border-radius:4px}.err{background:#fde8e6;color:var(--red);padding:12px;border-radius:8px}
-</style></head><body>
-<header><b>🛡 LambdaGuard</b>
-<nav><a href="#overview">Overview</a><a href="#architecture">Architecture</a><a href="#vulns">Vulnerabilities</a><a href="#trace">Trace</a><a href="#compare">Comparison</a></nav></header>
-<main id="app">Loading…</main>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script>
-const $=s=>document.querySelector(s), app=$('#app');
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const get=async p=>{const r=await fetch(p);if(!r.ok)throw new Error(p+' → '+r.status);return r.json()};
-const nm=x=>typeof x==='string'?x.split(/[:/]/).filter(Boolean).slice(-1)[0]:(x.name||x.arn||JSON.stringify(x));
-const METHODS={cvss:'CVSS only',cvss_epss:'CVSS + EPSS',arch:'Architecture-aware'};
-const shift=n=>n>0?`<span class="up">▲ ${n}</span>`:n<0?`<span class="dn">▼ ${-n}</span>`:'<span class="mut">–</span>';
-const short=i=>`${i.cve_id} @ ${i.component_name}`;
-let charts=[];
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LambdaGuard — Serverless Vulnerability Prioritization</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS (Consistency, Visual Hierarchy, WCAG AA Contrast)
+       ========================================================================== */
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #526075;
+      --border: #dce2ea;
+      --border-strong: #c2cbd6;
 
+      --nav-bg: #0f172a;
+      --nav-ink: #cbd5e1;
+      --nav-active: #60a5fa;
 
-const TC={vulnerability:'#d6453d',package:'#e8a33a',layer:'#8e4ec6',trigger:'#12a594',function:'#2f5fd0',iam_role:'#6b7a90',resource:'#2b9348'};
-const TN={vulnerability:'Vulnerability',package:'Package',layer:'Layer',trigger:'Trigger',function:'Function',iam_role:'IAM role',resource:'Resource'};
-const COL={vulnerability:0,package:1,layer:2,trigger:2,function:3,iam_role:4,resource:5};
-function shape(t,w,h,st='#fff',sw=1.5){const a=w/2,b=h/2,f=`fill="${TC[t]}" stroke="${st}" stroke-width="${sw}"`;
-  if(t==='vulnerability')return `<polygon points="${-a},0 0,${-b} ${a},0 0,${b}" ${f}/>`;
-  if(t==='layer')return `<polygon points="${-a+10},${-b} ${a-10},${-b} ${a},0 ${a-10},${b} ${-a+10},${b} ${-a},0" ${f}/>`;
-  if(t==='trigger')return `<polygon points="${-a},${-b} ${a-12},${-b} ${a},0 ${a-12},${b} ${-a},${b}" ${f}/>`;
-  if(t==='function')return `<rect x="${-a}" y="${-b}" width="${w}" height="${h}" rx="${b}" ${f}/>`;
-  if(t==='iam_role')return `<ellipse rx="${a}" ry="${b}" ${f}/>`;
-  if(t==='resource')return `<path d="M${-a},${-b+6} a${a},6 0 0 1 ${w},0 v${h-12} a${a},6 0 0 1 ${-w},0z" ${f}/>`;
-  return `<rect x="${-a}" y="${-b}" width="${w}" height="${h}" rx="3" ${f}/>`}
-function drawGraph(nodes,edges){
-  const W=158,H=44,GX=60,GY=22,cols=[[],[],[],[],[],[]],pos={},nb={};
-  nodes.forEach(n=>cols[COL[n.type]??1].push(n));
-  edges.forEach(e=>{(nb[e.source]??=[]).push(e.target);(nb[e.target]??=[]).push(e.source)});
-  const used=cols.filter(c=>c.length),Hs=Math.max(...used.map(c=>c.length))*(H+GY)+30,Wt=used.length*(W+GX)-GX+40;
-  used.forEach((c,k)=>{c.forEach(n=>{const ys=(nb[n.id]||[]).map(i=>pos[i]?.y).filter(y=>y!==undefined);n._b=ys.length?ys.reduce((x,y)=>x+y)/ys.length:1e9});
-    c.sort((a,b)=>a._b-b._b||a.label.localeCompare(b.label));
-    c.forEach((n,i)=>pos[n.id]={x:20+k*(W+GX)+W/2,y:(Hs-c.length*(H+GY)+GY)/2+i*(H+GY)+H/2})});
-  const ed=edges.map(e=>{const [s,t]=e.relation==='triggered_by'?[e.target,e.source]:[e.source,e.target],p=pos[s],q=pos[t];if(!p||!q)return'';
-    const x1=p.x+W/2,x2=q.x-W/2,m=(x2-x1)/2;
-    return `<path class="e" data-s="${esc(e.source)}" data-t="${esc(e.target)}" d="M${x1},${p.y} C${x1+m},${p.y} ${x2-m},${q.y} ${x2},${q.y}" fill="none" stroke="#9aa5b5" stroke-width="1.5" ${e.relation==='can_access'?'stroke-dasharray="5 4"':''} marker-end="url(#ar)"><title>${esc(e.relation+(e.actions?': '+e.actions.join(', '):''))}</title></path>`}).join('');
-  const nd=nodes.map(n=>{const p=pos[n.id],pub=n.type==='trigger'&&n.public,l=n.label.length>24?n.label.slice(0,23)+'…':n.label;
-    return `<g class="n" data-id="${esc(n.id)}" transform="translate(${p.x},${p.y})"><title>${esc(TN[n.type]+': '+n.label+(n.arn?'\n'+n.arn:'')+(n.cvss!=null?'\nCVSS '+n.cvss:''))}</title>${shape(n.type,W,H,pub?'#e5484d':'#fff',pub?4:1.5)}
-      <text text-anchor="middle" dy="4" font-size="12" fill="${n.type==='package'?'#2a1f00':'#fff'}">${esc(l)}</text>
-      ${pub?`<g transform="translate(${W/2-64},${-H/2-11})"><rect width="64" height="16" rx="8" fill="#e5484d"/><text x="32" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">🌐 PUBLIC</text></g>`:''}</g>`}).join('');
-  const lg=Object.keys(TC).map((t,i)=>`<g transform="translate(${i*128+50},18)">${shape(t,40,22)}<text x="28" y="4" font-size="12" fill="#394150">${TN[t]}</text></g>`).join('');
-  return `<svg class="gr" viewBox="0 0 ${Wt} ${Hs}" style="width:100%;max-width:${Wt}px;height:auto"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#7b8794"/></marker></defs>${ed}${nd}</svg>
-  <svg viewBox="0 0 960 36" style="width:100%;max-width:960px;margin-top:8px"><rect x="0" y="6" width="960" height="26" fill="none"/>${lg}</svg>
-  <div class="mut" style="font-size:12px">Red outline + 🌐 PUBLIC = publicly reachable trigger. Dashed line = IAM access. Hover a node to highlight its own connections.</div>`}
-document.addEventListener('mouseover',e=>{const svg=e.target.closest?.('svg.gr');if(!svg)return;const g=e.target.closest('g.n'),id=g?.dataset.id;
-  svg.querySelectorAll('path.e').forEach(p=>{const on=!!g&&(p.dataset.s===id||p.dataset.t===id);p.style.opacity=!g||on?1:.08;p.style.stroke=on?'#2f5fd0':'';p.style.strokeWidth=on?2.5:''})});
-const IAM={0:'none',1:'read-only',2:'write-capable',3:'wildcard'};
-const traceHtml=r=>`<div class="box"><b>${esc(r.cve_id)}</b> <span class="tag">CVSS ${r.cvss??'–'}${r.cvss_version?' v'+esc(r.cvss_version):''}</span><span class="tag">EPSS ${r.epss??'–'}</span><span class="tag">Fix: ${esc(r.fixed_version||'n/a')}</span><div>${esc(r.summary)}</div></div>
-  <h3>Affected packages</h3><div class="tw"><table><thead><tr><th>Package</th><th>Installed in</th><th>Scenario</th><th>Arch rank</th><th>CVSS rank</th></tr></thead><tbody>${r.findings.map(f=>`<tr><td>${esc(f.package)} ${esc(f.version)}</td><td>${esc(f.component_name)} <span class="mut">(${esc(f.component_type)})</span></td><td>${esc(f.scenario)}</td><td>#${f.ranks.arch}</td><td>#${f.ranks.cvss}</td></tr>`).join('')}</tbody></table></div>
-  <h3>Affected functions</h3><div class="tw"><table><thead><tr><th>Function</th><th>Exposure</th><th>IAM privilege</th><th>Triggers</th><th>Resources it can reach</th></tr></thead><tbody>${r.functions.map(f=>`<tr><td><b>${esc(f.name)}</b><div class="mut">via ${f.via.map(esc).join(', ')}</div></td><td><span class="tag ${f.is_public?'pub':'prv'}">${f.is_public?'PUBLIC':'PRIVATE'}</span></td>
-    <td><span class="tag ${f.iam_level>=3?'hi':''}">${f.iam_level} · ${IAM[f.iam_level]}</span></td><td>${f.triggers.map(t=>`<span class="tag ${t.public?'pub':''}">${esc(t.type)}</span>`).join('')||'–'}</td>
-    <td>${f.resources.map(x=>`<span class="tag ${x.sensitive?'hi':''}" title="${esc(x.arn)}">${esc(x.label)} (${x.actions.map(esc).join(', ')})</span>`).join('')||'<span class="mut">none</span>'}</td></tr>`).join('')}</tbody></table></div>
-  <h3>Propagation paths</h3><div class="box">${r.paths.map(p=>`<div class="path">${p.labels.map(esc).join(' → ')}</div>`).join('')}</div>
-  <h3>Graph</h3><div class="box tw">${drawGraph(r.graph.nodes,r.graph.edges)}</div>`;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
 
-const pages={
-async overview(){
-  const s=await get('/summary');
-  const c=[['Functions',s.functions],['Layers',s.layers],['Public functions',s.public_functions],['Findings',s.findings],['Unique CVEs',s.unique_cves],['Promoted by arch',s.promoted],['Demoted by arch',s.demoted]];
-  return `<h2>Overview</h2><p class="sub">Architecture-aware vulnerability prioritisation for AWS Lambda.</p>
-  <div class="cards">${c.map(([l,n])=>`<div class="card"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('')}</div>
-  <div class="box"><b>What this shows.</b> Every CVE in a function's dependencies (or in a shared layer) is a <i>finding</i>. Three methods rank them:
-  <ul><li><b>CVSS only</b> – the severity score on its own.</li><li><b>CVSS + EPSS</b> – severity plus the likelihood of exploitation.</li>
-  <li><b>Architecture-aware</b> – adds deployment context: public trigger, number of affected functions, shared layer, IAM privilege, and sensitive resources reachable.</li></ul>
-  Findings per scenario: ${Object.entries(s.by_scenario).map(([k,v])=>`<span class="tag">${esc(k)}: ${v}</span>`).join('')}</div>
-  <div class="box mut">Weights live in <code>backend/priority/config.json</code>. Re-run <code>python -m backend.priority.run</code> and refresh to see changes.</div>`;
-},
-async architecture(){
-  const [fns,lays,vs]=await Promise.all([get('/functions'),get('/layers'),get('/vulnerabilities')]);
-  const mine=n=>vs.filter(v=>v.features.affected_functions.includes(n));
-  const fcard=f=>{const pub=f.triggers.some(t=>t.public),m=mine(f.name),best=m.length?Math.min(...m.map(v=>v.ranks.arch)):null;
-    return `<div class="card"><b>${esc(f.name)}</b> <span class="tag ${pub?'pub':'prv'}">${pub?'PUBLIC':'PRIVATE'}</span><div class="mut">${esc(f.runtime||'')}</div>
-    <p><b>Triggers:</b> ${f.triggers.map(t=>`<span class="tag ${t.public?'pub':''}">${esc(t.type)}</span>`).join('')||'<span class="mut">none</span>'}</p>
-    <p><b>Layers:</b> ${(f.layers||[]).map(l=>`<span class="tag">${esc(nm(l))}</span>`).join('')||'<span class="mut">none</span>'}</p>
-    <p><b>IAM actions:</b> ${(f.iam.allowed_actions||[]).map(a=>`<span class="tag ${a.includes('*')?'hi':''}">${esc(a)}</span>`).join('')||'<span class="mut">basic execution only</span>'}</p>
-    <p><b>Resources:</b> ${(f.resources||[]).map(r=>`<span class="tag">${esc(nm(r))}</span>`).join('')||'<span class="mut">none</span>'}</p>
-    <p><b>Findings:</b> ${m.length}${best?` · best arch rank <b>#${best}</b>`:''}</p></div>`};
-  return `<h2>Architecture</h2><p class="sub">Deployed functions, their triggers, IAM and layers.</p>
-  <h3>Functions</h3><div class="grid">${fns.map(fcard).join('')}</div>
-  <h3>Layers</h3><div class="grid">${lays.map(l=>{const users=fns.filter(f=>(f.layers||[]).some(x=>nm(x).startsWith(l.name)||String(x).includes(l.name)));
-    return `<div class="card"><b>${esc(l.name)}</b><div class="mut">${esc(l.description||'')}</div><p><b>Used by:</b> ${users.map(u=>`<span class="tag">${esc(u.name)}</span>`).join('')||'<span class="mut">none</span>'}</p>
-    <p><b>Findings in layer:</b> ${vs.filter(v=>v.component_name===l.name).length}</p></div>`}).join('')}</div>`;
-},
-async vulns(){
-  const vs=await get('/vulnerabilities'), sc=[...new Set(vs.map(v=>v.scenario))].sort();
-  let key='arch',dir=1,q='',scn='';
-  const cols=[['arch','Arch rank',v=>v.ranks.arch],['cve','CVE',v=>v.cve_id],['pkg','Package',v=>v.package+' '+v.version],['comp','Component',v=>v.component_name],
-    ['cvss','CVSS',v=>v.cvss??-1],['epss','EPSS',v=>v.epss??-1],['score','Arch score',v=>v.scores.arch],['cr','CVSS rank',v=>v.ranks.cvss],['sh','Shift',v=>v.rank_shift_arch_vs_cvss]];
-  const draw=()=>{const f=cols.find(c=>c[0]===key)[2];
-    const rows=vs.filter(v=>(!scn||v.scenario===scn)&&(!q||(v.cve_id+v.package+v.component_name+v.summary).toLowerCase().includes(q)))
-      .sort((a,b)=>{const x=f(a),y=f(b);return (x>y?1:x<y?-1:0)*dir});
-    $('#tb').innerHTML=rows.map((v,i)=>`<tr class="row" data-i="${i}"><td><b>#${v.ranks.arch}</b></td><td>${esc(v.cve_id)}</td><td>${esc(v.package)} ${esc(v.version)}</td><td>${esc(v.component_name)}</td>
-      <td>${v.cvss??'–'} <span class="mut">${v.cvss_version?'v'+esc(v.cvss_version):''}</span></td><td>${v.epss??'–'}</td><td>${v.scores.arch}</td><td>#${v.ranks.cvss}</td><td>${shift(v.rank_shift_arch_vs_cvss)}</td></tr>
-      <tr class="det" hidden><td colspan="9"><b>${esc(v.summary)}</b><br>${esc(v.reason)}<br><a href="#trace/${encodeURIComponent(v.cve_id)}">Trace this CVE →</a><br><span class="mut">Fix: ${esc(v.fixed_version||'n/a')} · score source: ${esc(v.cvss_source)} · affected: ${v.features.affected_functions.map(esc).join(', ')}</span></td></tr>`).join('')||'<tr><td colspan="9" class="mut">No matches.</td></tr>';
-    document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>r.nextElementSibling.hidden^=1)};
-  setTimeout(()=>{$('#q').oninput=e=>{q=e.target.value.toLowerCase();draw()};$('#sc').onchange=e=>{scn=e.target.value;draw()};
-    document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;dir=key===k?-dir:1;key=k;draw()});draw()});
-  return `<h2>Vulnerabilities</h2><p class="sub">Click a header to sort and a row for details.</p>
-  <div class="bar"><input id="q" placeholder="Search CVE, package, component…" size="32"><select id="sc"><option value="">All scenarios</option>${sc.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div>
-  <div class="tw"><table><thead><tr>${cols.map(c=>`<th data-k="${c[0]}">${c[1]}</th>`).join('')}</tr></thead><tbody id="tb"></tbody></table></div>`;
-},
-async trace(arg){
-  const ids=[...new Set((await get('/vulnerabilities')).map(v=>v.cve_id))].sort();
-  setTimeout(async()=>{
-    const go=()=>{const v=$('#cve').value.trim().toUpperCase();location.hash=v?'#trace/'+encodeURIComponent(v):'#trace'};
-    $('#go').onclick=go;$('#cve').onkeydown=e=>{if(e.key==='Enter')go()};const out=$('#res');
-    try{
-      if(!arg){const draw=async()=>{const g=await get('/graph?include_vulns='+$('#iv').checked);$('#pic').innerHTML=drawGraph(g.nodes,g.edges)};$('#iv').onchange=draw;await draw();return}
-      const r=await fetch('/trace/'+encodeURIComponent(arg));
-      if(r.status===404){out.innerHTML=`<div class="err"><b>${esc(arg)}</b> was not found in the security graph. Enter another identifier.</div>`;return}
-      if(!r.ok)throw new Error('/trace → '+r.status);
-      out.innerHTML=traceHtml(await r.json())
-    }catch(e){out.innerHTML=`<div class="err">${esc(e.message)}</div>`}});
-  return `<h2>Trace a Vulnerability</h2><p class="sub">Pick a CVE to see the packages and functions it affects, how exposed they are, and the path it takes to reach resources. Leave it empty to see the whole security graph.</p>
-  <div class="bar"><input id="cve" list="cves" placeholder="CVE-YYYY-NNNN" size="26" value="${esc(arg||'')}"><datalist id="cves">${ids.map(i=>`<option value="${i}">`).join('')}</datalist><button id="go">Trace</button>${arg?'<a href="#trace" style="align-self:center">Show whole graph</a>':''}</div>
-  <div id="res">${arg?'Loading…':'<label><input type="checkbox" id="iv"> include vulnerability nodes</label><div class="box tw" id="pic" style="margin-top:10px">Loading…</div>'}</div>`;
-},
-async compare(){
-  const all=Object.fromEntries(await Promise.all(Object.keys(METHODS).map(async m=>[m,await get('/priorities?method='+m)])));
-  const draw=()=>{const n=Math.max(1,+$('#n').value||10);
-    const top=m=>all[m].slice(0,n), ids=m=>new Set(top(m).map(i=>i.id));
-    const ov=m=>[...ids(m)].filter(x=>ids('arch').has(x)).length;
-    $('#lists').innerHTML=Object.keys(METHODS).map(m=>`<div><h3>${METHODS[m]}</h3><div class="tw"><table><tbody>${top(m).map(i=>
-      `<tr><td><b>#${i.rank}</b></td><td>${esc(short(i))}</td><td>${i.score}</td></tr>`).join('')}</tbody></table></div></div>`).join('');
-    $('#ov').innerHTML=`Overlap of top ${n} with the architecture-aware list: CVSS only <b>${ov('cvss')}/${n}</b>, CVSS + EPSS <b>${ov('cvss_epss')}/${n}</b>.`;
-    charts.forEach(c=>c.destroy());charts=[];
-    if(!window.Chart){$('#cv').outerHTML='<div class="err">Chart.js could not load (no internet?). The tables still work.</div>';return}
-    const byId=Object.fromEntries(all.arch.map(i=>[i.id,i])), t=top('arch'), cl=['#9aa5b5','#e0a33a','#2f5fd0'];
-    charts.push(new Chart($('#cv'),{type:'bar',data:{labels:t.map(short),datasets:Object.keys(METHODS).map((m,k)=>({label:METHODS[m],backgroundColor:cl[k],
-      data:t.map(i=>byId[i.id].scores[m])}))},options:{scales:{y:{title:{display:true,text:'Score (0–100)'}},x:{ticks:{maxRotation:60}}}}}));
-  };
-  setTimeout(()=>{$('#n').oninput=draw;draw()});
-  return `<h2>Comparison</h2><p class="sub">Top findings under each method.</p>
-  <div class="bar"><label>Top N <input id="n" type="number" min="1" max="${all.arch.length}" value="10" style="width:70px"></label></div>
-  <div class="box"><canvas id="cv" height="110"></canvas><p id="ov" class="mut"></p></div><div class="grid" id="lists"></div>`;
-}};
+      --crit-bg: #fef2f2; --crit-ink: #b91c1c; --crit-bd: #fecaca;
+      --high-bg: #fff7ed; --high-ink: #c2410c; --high-bd: #fed7aa;
+      --med-bg:  #fefce8; --med-ink:  #a16207; --med-bd:  #fde68a;
+      --low-bg:  #ecfdf5; --low-ink:  #047857; --low-bd:  #a7f3d0;
+      --neu-bg:  #f1f5f9; --neu-ink:  #334155; --neu-bd:  #cbd5e1;
 
-async function route(){
-  const [p,...rest]=(location.hash||'#overview').slice(1).split('/'), page=pages[p]?p:'overview', arg=decodeURIComponent(rest.join('/'));
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+page));
-  charts.forEach(c=>c.destroy());charts=[];
-  app.innerHTML='Loading…';
-  try{app.innerHTML=await pages[page](arg)}catch(e){app.innerHTML=`<div class="err">Could not load data: ${esc(e.message)}.<br>Is the API running? Start it with <code>python -m backend.api.main</code> and open <code>http://127.0.0.1:8000</code>.</div>`}
-}
-addEventListener('hashchange',route);route();
-</script></body></html>
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, .08);
+
+      --focus-ring: 0 0 0 3px rgba(29, 78, 216, .35);
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font: 14px/1.55 var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Accessibility: Skip to content link (POUR - Operable) */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 1000;
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; outline: none; box-shadow: var(--focus-ring); }
+
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    /* ==========================================================================
+       2. TOP HEADER & NAVIGATION (Consistency, Fitts's Law, Visibility of Status)
+       ========================================================================== */
+    .topbar {
+      background: var(--nav-bg);
+      color: #fff;
+      border-bottom: 1px solid #1e293b;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      min-height: 60px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #fff;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -.01em;
+      padding: 8px 0;
+    }
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      background: rgba(96, 165, 250, .18);
+      color: #93c5fd;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(96, 165, 250, .3);
+    }
+
+    nav[aria-label="Primary"] {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    nav[aria-label="Primary"] a {
+      color: var(--nav-ink);
+      text-decoration: none;
+      padding: 10px 14px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: var(--radius-sm);
+      font-weight: 500;
+      border-bottom: 2px solid transparent;
+      transition: background .15s, color .15s;
+    }
+    nav[aria-label="Primary"] a:hover {
+      background: rgba(255, 255, 255, .08);
+      color: #fff;
+    }
+    nav[aria-label="Primary"] a.on {
+      color: #fff;
+      background: rgba(96, 165, 250, .14);
+      border-bottom-color: var(--nav-active);
+      font-weight: 600;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .12);
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #94a3b8;
+    }
+    .dot.ok { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .22); }
+    .dot.err { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .22); }
+    .dot.busy { background: #f59e0b; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+
+    /* ==========================================================================
+       3. PAGE LAYOUT & CONSISTENT PAGE HEADER (Visual Hierarchy, Proximity)
+       ========================================================================== */
+    main {
+      max-width: 1240px;
+      margin: 24px auto 48px;
+      padding: 0 20px;
+    }
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .breadcrumb {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .breadcrumb a { color: var(--primary); text-decoration: none; font-weight: 500; }
+    .breadcrumb a:hover { text-decoration: underline; }
+
+    h1 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -.015em; }
+    h2 { margin: 24px 0 10px; font-size: 17px; line-height: 1.3; }
+    h3 { margin: 16px 0 8px; font-size: 15px; line-height: 1.35; }
+    p.sub { color: var(--muted); margin: 4px 0 0; max-width: 72ch; }
+
+    /* ==========================================================================
+       4. CARDS, PANELS & GRIDS (Gestalt Proximity, Cognitive Load Reduction)
+       ========================================================================== */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin: 6px 0 4px;
+      color: var(--ink);
+    }
+    .kpi-hint { font-size: 12px; color: var(--muted); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .panel-head h2, .panel-head h3 { margin: 0; }
+
+    /* ==========================================================================
+       5. CONTROLS, BUTTONS & TOOLBARS (Fitts's Law, Affordance, Error Prevention)
+       ========================================================================== */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    label.field {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    label.inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+    label.inline-check:hover { background: var(--surface-alt); }
+
+    input[type="text"], input[type="search"], input[type="number"], select, input:not([type]) {
+      min-height: 40px;
+      padding: 8px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: var(--focus-ring);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background .15s, border-color .15s, transform .05s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #fff; color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--surface-alt); border-color: var(--muted); }
+    .btn-ghost { background: transparent; color: var(--primary); }
+    .btn-ghost:hover { background: var(--primary-soft); }
+    .btn-sm { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+
+    /* ==========================================================================
+       6. BADGES, TAGS & SCORE BARS (Recognition Over Recall, POUR Color+Text)
+       ========================================================================== */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--neu-bd);
+      background: var(--neu-bg);
+      color: var(--neu-ink);
+      white-space: nowrap;
+    }
+    .tag.crit { background: var(--crit-bg); color: var(--crit-ink); border-color: var(--crit-bd); }
+    .tag.high { background: var(--high-bg); color: var(--high-ink); border-color: var(--high-bd); }
+    .tag.med  { background: var(--med-bg);  color: var(--med-ink);  border-color: var(--med-bd); }
+    .tag.low  { background: var(--low-bg);  color: var(--low-ink);  border-color: var(--low-bd); }
+
+    .shift-up   { color: #b91c1c; font-weight: 700; }
+    .shift-down { color: #047857; font-weight: 700; }
+    .shift-same { color: var(--muted); }
+
+    .score-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 110px;
+    }
+    .score-num { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 42px; }
+    .meter {
+      flex: 1;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 44px;
+    }
+    .meter > span { display: block; height: 100%; border-radius: 999px; }
+
+    /* ==========================================================================
+       7. TABLES & PROGRESSIVE DISCLOSURE (Hick's Law, Affordance, Responsive)
+       ========================================================================== */
+    .tw {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--surface-alt);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+      white-space: nowrap;
+      user-select: none;
+    }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { background: #edf2f7; color: var(--ink); }
+    th.sort-active { color: var(--primary); background: var(--primary-soft); }
+
+    tr.data-row { cursor: pointer; transition: background .12s; }
+    tr.data-row:hover { background: #f8faff; }
+    tr.data-row[aria-expanded="true"] { background: #eff6ff; }
+    tr.det-row td {
+      background: #f8fafc;
+      padding: 16px 18px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .det-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .factor-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    /* ==========================================================================
+       8. STATES: LOADING SKELETON, EMPTY, ERROR, TOAST FEEDBACK
+       ========================================================================== */
+    .loading-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .alert {
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      border: 1px solid;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .alert-err { background: var(--crit-bg); color: var(--crit-ink); border-color: var(--crit-bd); }
+    .alert-info { background: var(--primary-soft); color: #1e3a8a; border-color: #bfdbfe; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      background: var(--nav-bg);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ==========================================================================
+       9. ARCHITECTURE CARDS & GRAPH
+       ========================================================================== */
+    .fn-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fn-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .fn-section-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .path-item {
+      font: 12px/1.6 var(--font-mono);
+      padding: 6px 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--neu-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .mut { color: var(--muted); }
+    .mono { font-family: var(--font-mono); }
+
+    @media (max-width: 640px) {
+      .topbar-inner { padding: 8px 14px; }
+      main { padding: 0 14px; margin-top: 16px; }
+      h1 { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#overview">
+        <span aria-hidden="true">🛡</span>
+        <span>LambdaGuard</span>
+        <span class="brand-badge">Prioritization</span>
+      </a>
+
+      <nav aria-label="Primary">
+        <a href="#overview" data-page="overview">Overview</a>
+        <a href="#vulns" data-page="vulns">Vulnerabilities</a>
+        <a href="#trace" data-page="trace">Trace</a>
+        <a href="#architecture" data-page="architecture">Architecture</a>
+        <a href="#compare" data-page="compare">Comparison</a>
+      </nav>
+
+      <div id="api-status" class="status-pill" role="status" aria-live="polite">
+        <span class="dot busy" aria-hidden="true"></span>
+        <span>Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" aria-live="polite">
+    <div class="loading-box"><div class="spinner" aria-hidden="true"></div><span>Initializing LambdaGuard console…</span></div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    /* ========================================================================
+       CORE UTILITIES & SHARED HCI HELPERS
+       ======================================================================== */
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+    const app = $('#main-content');
+    const toastEl = $('#toast');
+    let toastTimer = null;
+    let charts = [];
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+    ));
+
+    const nm = (x) => typeof x === 'string'
+      ? x.split(/[:/]/).filter(Boolean).slice(-1)[0]
+      : (x.name || x.arn || JSON.stringify(x));
+
+    const METHODS = {
+      cvss: 'CVSS Only',
+      cvss_epss: 'CVSS + EPSS',
+      arch: 'Architecture-Aware'
+    };
+
+    const IAM_LABELS = {
+      0: { label: '0 · None', cls: '' },
+      1: { label: '1 · Read-Only', cls: 'low' },
+      2: { label: '2 · Write-Capable', cls: 'med' },
+      3: { label: '3 · Wildcard Admin', cls: 'crit' }
+    };
+
+    function notify(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function setApiStatus(state, text) {
+      const el = $('#api-status');
+      el.innerHTML = `<span class="dot ${state}" aria-hidden="true"></span><span>${esc(text)}</span>`;
+    }
+
+    async function apiGet(path) {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`${path} returned HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function severityTier(score) {
+      if (score >= 70) return { label: 'Critical', cls: 'crit', color: '#dc2626' };
+      if (score >= 50) return { label: 'High',     cls: 'high', color: '#ea580c' };
+      if (score >= 30) return { label: 'Medium',   cls: 'med',  color: '#ca8a04' };
+      return                  { label: 'Low',      cls: 'low',  color: '#059669' };
+    }
+
+    function scoreMeter(score) {
+      const tier = severityTier(score);
+      return `<div class="score-cell">
+        <span class="score-num">${score.toFixed(1)}</span>
+        <span class="meter" aria-hidden="true"><span style="width:${Math.min(100, Math.max(0, score))}%;background:${tier.color}"></span></span>
+      </div>`;
+    }
+
+    function shiftBadge(n) {
+      if (n > 0) return `<span class="shift-up" title="Promoted ${n} place(s) vs CVSS-only">▲ +${n}</span>`;
+      if (n < 0) return `<span class="shift-down" title="Demoted ${-n} place(s) vs CVSS-only">▼ ${n}</span>`;
+      return `<span class="shift-same" title="No rank change vs CVSS-only">— 0</span>`;
+    }
+
+    function pageHeader(crumbs, title, subtitle, actionHtml = '') {
+      const trail = crumbs.map((c, idx) =>
+        idx < crumbs.length - 1
+          ? `<a href="${c.href}">${esc(c.label)}</a> <span aria-hidden="true">/</span>`
+          : `<span>${esc(c.label)}</span>`
+      ).join(' ');
+      return `<div class="page-head">
+        <div>
+          <div class="breadcrumb" aria-label="Breadcrumb">${trail}</div>
+          <h1>${esc(title)}</h1>
+          <p class="sub">${esc(subtitle)}</p>
+        </div>
+        ${actionHtml ? `<div>${actionHtml}</div>` : ''}
+      </div>`;
+    }
+
+    function loadingView(label) {
+      return `<div class="loading-box"><div class="spinner" aria-hidden="true"></div><span>${esc(label)}</span></div>`;
+    }
+
+    /* ========================================================================
+       SVG SECURITY GRAPH RENDERER (Consistent Legend, Interactive Hover)
+       ======================================================================== */
+    const TC = {
+      vulnerability: '#dc2626',
+      package: '#d97706',
+      layer: '#7c3aed',
+      trigger: '#0d9488',
+      function: '#1d4ed8',
+      iam_role: '#475569',
+      resource: '#15803d'
+    };
+    const TN = {
+      vulnerability: 'Vulnerability',
+      package: 'Package',
+      layer: 'Layer',
+      trigger: 'Trigger',
+      function: 'Function',
+      iam_role: 'IAM Role',
+      resource: 'Resource'
+    };
+    const COL = { vulnerability: 0, package: 1, layer: 2, trigger: 2, function: 3, iam_role: 4, resource: 5 };
+
+    function shape(t, w, h, st = '#fff', sw = 1.5) {
+      const a = w / 2, b = h / 2, f = `fill="${TC[t]}" stroke="${st}" stroke-width="${sw}"`;
+      if (t === 'vulnerability') return `<polygon points="${-a},0 0,${-b} ${a},0 0,${b}" ${f}/>`;
+      if (t === 'layer') return `<polygon points="${-a + 10},${-b} ${a - 10},${-b} ${a},0 ${a - 10},${b} ${-a + 10},${b} ${-a},0" ${f}/>`;
+      if (t === 'trigger') return `<polygon points="${-a},${-b} ${a - 12},${-b} ${a},0 ${a - 12},${b} ${-a},${b}" ${f}/>`;
+      if (t === 'function') return `<rect x="${-a}" y="${-b}" width="${w}" height="${h}" rx="${b}" ${f}/>`;
+      if (t === 'iam_role') return `<ellipse rx="${a}" ry="${b}" ${f}/>`;
+      if (t === 'resource') return `<path d="M${-a},${-b + 6} a${a},6 0 0 1 ${w},0 v${h - 12} a${a},6 0 0 1 ${-w},0z" ${f}/>`;
+      return `<rect x="${-a}" y="${-b}" width="${w}" height="${h}" rx="4" ${f}/>`;
+    }
+
+    function drawGraph(nodes, edges) {
+      if (!nodes.length) return `<div class="empty-state">No graph nodes to display.</div>`;
+      const W = 162, H = 44, GX = 58, GY = 22, cols = [[], [], [], [], [], []], pos = {}, nb = {};
+      nodes.forEach((n) => cols[COL[n.type] ?? 1].push(n));
+      edges.forEach((e) => { (nb[e.source] ??= []).push(e.target); (nb[e.target] ??= []).push(e.source); });
+      const used = cols.filter((c) => c.length);
+      const Hs = Math.max(...used.map((c) => c.length)) * (H + GY) + 34;
+      const Wt = used.length * (W + GX) - GX + 40;
+
+      used.forEach((c, k) => {
+        c.forEach((n) => {
+          const ys = (nb[n.id] || []).map((i) => pos[i]?.y).filter((y) => y !== undefined);
+          n._b = ys.length ? ys.reduce((x, y) => x + y) / ys.length : 1e9;
+        });
+        c.sort((a, b) => a._b - b._b || a.label.localeCompare(b.label));
+        c.forEach((n, i) => pos[n.id] = { x: 20 + k * (W + GX) + W / 2, y: (Hs - c.length * (H + GY) + GY) / 2 + i * (H + GY) + H / 2 });
+      });
+
+      const ed = edges.map((e) => {
+        const [s, t] = e.relation === 'triggered_by' ? [e.target, e.source] : [e.source, e.target];
+        const p = pos[s], q = pos[t];
+        if (!p || !q) return '';
+        const x1 = p.x + W / 2, x2 = q.x - W / 2, m = (x2 - x1) / 2;
+        return `<path class="e" data-s="${esc(e.source)}" data-t="${esc(e.target)}" d="M${x1},${p.y} C${x1 + m},${p.y} ${x2 - m},${q.y} ${x2},${q.y}" fill="none" stroke="#94a3b8" stroke-width="1.6" ${e.relation === 'can_access' ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#ar)"><title>${esc(e.relation + (e.actions ? ': ' + e.actions.join(', ') : ''))}</title></path>`;
+      }).join('');
+
+      const nd = nodes.map((n) => {
+        const p = pos[n.id], pub = n.type === 'trigger' && n.public;
+        const l = n.label.length > 22 ? n.label.slice(0, 21) + '…' : n.label;
+        return `<g class="n" data-id="${esc(n.id)}" transform="translate(${p.x},${p.y})" style="cursor:pointer">
+          <title>${esc(TN[n.type] + ': ' + n.label + (n.arn ? '\n' + n.arn : '') + (n.cvss != null ? '\nCVSS ' + n.cvss : ''))}</title>
+          ${shape(n.type, W, H, pub ? '#dc2626' : '#fff', pub ? 3.5 : 1.5)}
+          <text text-anchor="middle" dy="4" font-size="12" font-weight="600" fill="#fff">${esc(l)}</text>
+          ${pub ? `<g transform="translate(${W / 2 - 58},${-H / 2 - 11})"><rect width="58" height="16" rx="8" fill="#dc2626"/><text x="29" y="11.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">PUBLIC</text></g>` : ''}
+        </g>`;
+      }).join('');
+
+      const lg = Object.keys(TC).map((t, i) =>
+        `<g transform="translate(${i * 130 + 50},18)">${shape(t, 38, 20)}<text x="26" y="4" font-size="12" fill="#334155">${TN[t]}</text></g>`
+      ).join('');
+
+      return `<svg class="gr" role="img" aria-label="Security propagation graph" viewBox="0 0 ${Wt} ${Hs}" style="width:100%;max-width:${Wt}px;height:auto">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker></defs>
+        ${ed}${nd}
+      </svg>
+      <svg viewBox="0 0 960 36" aria-hidden="true" style="width:100%;max-width:960px;margin-top:8px">${lg}</svg>
+      <div class="mut" style="font-size:12px;margin-top:4px">Hover any node to isolate its connected paths. Solid line = structural dependency; dashed line = IAM access permission.</div>`;
+    }
+
+    document.addEventListener('mouseover', (e) => {
+      const svg = e.target.closest?.('svg.gr');
+      if (!svg) return;
+      const g = e.target.closest('g.n'), id = g?.dataset.id;
+      svg.querySelectorAll('path.e').forEach((p) => {
+        const on = !!g && (p.dataset.s === id || p.dataset.t === id);
+        p.style.opacity = !g || on ? 1 : 0.1;
+        p.style.stroke = on ? '#1d4ed8' : '';
+        p.style.strokeWidth = on ? 2.6 : '';
+      });
+    });
+
+    /* ========================================================================
+       PAGES (Consistent Structure, UCD Workflow, Progressive Disclosure)
+       ======================================================================== */
+    const pages = {
+      /* 1. OVERVIEW */
+      async overview() {
+        const [s, top] = await Promise.all([apiGet('/summary'), apiGet('/priorities?method=arch&limit=5')]);
+        const kpis = [
+          { label: 'Total Findings', val: s.findings, hint: `${s.unique_cves} unique CVEs across ${s.packages} packages` },
+          { label: 'Promoted by Arch', val: s.promoted, hint: 'Ranked higher than CVSS-only' },
+          { label: 'Demoted by Arch', val: s.demoted, hint: 'Lower real-world blast radius' },
+          { label: 'Public Functions', val: `${s.public_functions}/${s.functions}`, hint: `${s.layers} shared layer(s) monitored` }
+        ];
+
+        return `
+          ${pageHeader(
+            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Overview' }],
+            'Serverless Risk Posture',
+            'Architecture-aware vulnerability prioritization combining CVSS, EPSS, exposure, layer sharing, and IAM blast radius.',
+            `<a class="btn btn-primary" href="#vulns">Triage All Findings →</a>`
+          )}
+
+          <div class="cards">
+            ${kpis.map((k) => `<div class="card">
+              <div class="kpi-label">${esc(k.label)}</div>
+              <div class="kpi-val">${esc(k.val)}</div>
+              <div class="kpi-hint">${esc(k.hint)}</div>
+            </div>`).join('')}
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Top 5 Urgent Findings (Action Queue)</h2>
+              <a class="btn btn-secondary btn-sm" href="#vulns">View all ${s.findings} →</a>
+            </div>
+            <div class="tw">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Arch Rank</th>
+                    <th scope="col">CVE</th>
+                    <th scope="col">Component</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Arch Score</th>
+                    <th scope="col">Shift vs CVSS</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${top.map((v) => {
+                    const tier = severityTier(v.scores.arch);
+                    return `<tr>
+                      <td><b>#${v.ranks.arch}</b></td>
+                      <td><b>${esc(v.cve_id)}</b><div class="mut" style="font-size:12px">${esc(v.package)} ${esc(v.version)}</div></td>
+                      <td>${esc(v.component_name)} <span class="tag">${esc(v.component_type)}</span></td>
+                      <td><span class="tag ${tier.cls}">${tier.label}</span></td>
+                      <td>${scoreMeter(v.scores.arch)}</td>
+                      <td>${shiftBadge(v.rank_shift_arch_vs_cvss)}</td>
+                      <td><a class="btn btn-ghost btn-sm" href="#trace/${encodeURIComponent(v.cve_id)}">Trace →</a></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <h3>Prioritization Methodology</h3>
+              <p class="mut" style="margin-top:0">Three scoring models run on every finding for direct comparison:</p>
+              <ul style="margin:0;padding-left:18px;color:var(--ink-secondary)">
+                <li><b>CVSS Only</b> — Base severity score scaled 0–100.</li>
+                <li><b>CVSS + EPSS</b> — Severity weighted with exploitation probability.</li>
+                <li><b>Architecture-Aware</b> — Adds public trigger exposure, shared-layer fan-out, IAM privilege level, and sensitive resource reachability.</li>
+              </ul>
+            </div>
+            <div class="panel">
+              <h3>Findings by Scenario</h3>
+              <div class="chip-list" style="margin-top:8px">
+                ${Object.entries(s.by_scenario).map(([k, v]) => `<a class="tag" style="text-decoration:none" href="#vulns">${esc(k)}: <b>${v}</b></a>`).join('')}
+              </div>
+              <p class="mut" style="margin-top:12px;font-size:12px">
+                Weights are configured in <code>backend/priority/config.json</code>. Re-run <code>python -m backend.priority.run</code> after editing weights.
+              </p>
+            </div>
+          </div>`;
+      },
+
+      /* 2. VULNERABILITIES (Hick's Law, Progressive Disclosure, Error Prevention, UCD) */
+      async vulns() {
+        const vs = await apiGet('/vulnerabilities');
+        const scenarios = [...new Set(vs.map((v) => v.scenario))].sort();
+        let state = { key: 'arch', dir: 1, q: '', scn: '', tier: '', exp: '' };
+
+        const cols = [
+          ['arch', 'Arch Rank', (v) => v.ranks.arch],
+          ['cve',  'CVE / Package', (v) => v.cve_id],
+          ['comp', 'Component', (v) => v.component_name],
+          ['tier', 'Priority', (v) => v.scores.arch],
+          ['cvss', 'CVSS', (v) => v.cvss ?? -1],
+          ['epss', 'EPSS', (v) => v.epss ?? -1],
+          ['cr',   'CVSS Rank', (v) => v.ranks.cvss],
+          ['sh',   'Shift', (v) => v.rank_shift_arch_vs_cvss]
+        ];
+
+        let currentRows = [];
+
+        const renderRows = () => {
+          const getter = cols.find((c) => c[0] === state.key)[2];
+          currentRows = vs.filter((v) => {
+            if (state.scn && v.scenario !== state.scn) return false;
+            if (state.tier && severityTier(v.scores.arch).label.toLowerCase() !== state.tier) return false;
+            if (state.exp === 'public' && !v.features.is_public) return false;
+            if (state.exp === 'private' && v.features.is_public) return false;
+            if (state.q && !(v.cve_id + ' ' + v.package + ' ' + v.component_name + ' ' + v.summary).toLowerCase().includes(state.q)) return false;
+            return true;
+          }).sort((a, b) => {
+            const x = getter(a), y = getter(b);
+            return (x > y ? 1 : x < y ? -1 : 0) * state.dir;
+          });
+
+          $('#count-badge').textContent = `Showing ${currentRows.length} of ${vs.length} findings`;
+          const hasFilter = Boolean(state.q || state.scn || state.tier || state.exp);
+          $('#clear-btn').hidden = !hasFilter;
+
+          // Update sort indicators (Visibility of Status)
+          $$('th[data-k]').forEach((th) => {
+            const k = th.dataset.k;
+            th.classList.toggle('sort-active', k === state.key);
+            const arrow = th.querySelector('.sort-ind');
+            if (arrow) arrow.textContent = k === state.key ? (state.dir === 1 ? ' ↑' : ' ↓') : ' ⇅';
+          });
+
+          if (!currentRows.length) {
+            $('#tb').innerHTML = `<tr><td colspan="9"><div class="empty-state">
+              <p><b>No findings match your current filters.</b></p>
+              <button class="btn btn-secondary" type="button" id="empty-reset">Reset all filters</button>
+            </div></td></tr>`;
+            $('#empty-reset')?.addEventListener('click', resetFilters);
+            return;
+          }
+
+          $('#tb').innerHTML = currentRows.map((v, i) => {
+            const tier = severityTier(v.scores.arch);
+            const iam = IAM_LABELS[v.features.iam_level] || IAM_LABELS[0];
+            const cvssPct = ((v.cvss || 0) * 10).toFixed(0);
+            const epssPct = Math.min(100, ((v.epss || 0) / 0.1) * 100).toFixed(0);
+            const iamPct  = Math.round((v.features.iam_level / 3) * 100);
+            const resPct  = Math.round((v.features.resource_sensitivity || 0) * 100);
+
+            return `<tr class="data-row" tabindex="0" role="button" aria-expanded="false" data-idx="${i}">
+              <td><b>#${v.ranks.arch}</b></td>
+              <td>
+                <b>${esc(v.cve_id)}</b>
+                <div class="mut" style="font-size:12px">${esc(v.package)} ${esc(v.version)}</div>
+              </td>
+              <td>
+                ${esc(v.component_name)}
+                <div style="margin-top:2px">
+                  <span class="tag">${esc(v.scenario)}</span>
+                  <span class="tag ${v.features.is_public ? 'crit' : 'low'}">${v.features.is_public ? 'Public' : 'Private'}</span>
+                </div>
+              </td>
+              <td>
+                <span class="tag ${tier.cls}">${tier.label}</span>
+                <div style="margin-top:4px">${scoreMeter(v.scores.arch)}</div>
+              </td>
+              <td>${v.cvss ?? '–'} <span class="mut" style="font-size:11px">${v.cvss_version ? 'v' + esc(v.cvss_version) : ''}</span></td>
+              <td>${v.epss != null ? (v.epss * 100).toFixed(2) + '%' : '–'}</td>
+              <td>#${v.ranks.cvss}</td>
+              <td>${shiftBadge(v.rank_shift_arch_vs_cvss)}</td>
+              <td class="mut" aria-hidden="true"><span class="chev">▸</span></td>
+            </tr>
+            <tr class="det-row" hidden>
+              <td colspan="9">
+                <div class="det-grid">
+                  <div>
+                    <div class="fn-section-lbl">Vulnerability & Rationale</div>
+                    <p style="margin:4px 0 8px"><b>${esc(v.summary)}</b></p>
+                    <p style="margin:0 0 10px;color:var(--ink-secondary)">${esc(v.reason)}</p>
+                    <div class="chip-list">
+                      <span class="tag">Fix: ${esc(v.fixed_version || 'No patch listed')}</span>
+                      <span class="tag ${iam.cls}">IAM: ${iam.label}</span>
+                      <span class="tag">Affected: ${v.features.affected_functions.map(esc).join(', ') || 'None'}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="fn-section-lbl">Risk Factor Breakdown</div>
+                    <div class="factor-row"><span>CVSS Base</span><div class="meter"><span style="width:${cvssPct}%;background:#1d4ed8"></span></div><span>${v.cvss ?? 0}/10</span></div>
+                    <div class="factor-row"><span>EPSS (capped)</span><div class="meter"><span style="width:${epssPct}%;background:#0d9488"></span></div><span>${v.epss != null ? (v.epss * 100).toFixed(1) + '%' : '0%'}</span></div>
+                    <div class="factor-row"><span>IAM Privilege</span><div class="meter"><span style="width:${iamPct}%;background:#ea580c"></span></div><span>${v.features.iam_level}/3</span></div>
+                    <div class="factor-row"><span>Resource Sensitivity</span><div class="meter"><span style="width:${resPct}%;background:#7c3aed"></span></div><span>${resPct}%</span></div>
+                    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                      <a class="btn btn-primary btn-sm" href="#trace/${encodeURIComponent(v.cve_id)}">Trace Attack Path →</a>
+                      <button class="btn btn-secondary btn-sm copy-cve" type="button" data-cve="${esc(v.cve_id)}">Copy CVE ID</button>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+          }).join('');
+
+          $$('tr.data-row').forEach((row) => {
+            const toggle = () => {
+              const det = row.nextElementSibling;
+              const open = det.hidden;
+              det.hidden = !open;
+              row.setAttribute('aria-expanded', String(open));
+              row.querySelector('.chev').textContent = open ? '▾' : '▸';
+            };
+            row.addEventListener('click', toggle);
+            row.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+            });
+          });
+
+          $$('.copy-cve').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              navigator.clipboard?.writeText(btn.dataset.cve);
+              notify(`Copied ${btn.dataset.cve} to clipboard`);
+            });
+          });
+        };
+
+        const resetFilters = () => {
+          state = { ...state, q: '', scn: '', tier: '', exp: '' };
+          $('#q').value = '';
+          $('#sc').value = '';
+          $('#tier').value = '';
+          $('#exp').value = '';
+          renderRows();
+          notify('Filters cleared');
+        };
+
+        const exportCsv = () => {
+          const hdr = ['arch_rank', 'cve_id', 'package', 'version', 'component', 'scenario', 'arch_score', 'cvss', 'epss', 'cvss_rank', 'shift', 'fixed_version'];
+          const lines = [hdr.join(',')].concat(currentRows.map((v) =>
+            [v.ranks.arch, v.cve_id, v.package, v.version, v.component_name, v.scenario, v.scores.arch, v.cvss ?? '', v.epss ?? '', v.ranks.cvss, v.rank_shift_arch_vs_cvss, v.fixed_version ?? '']
+              .map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')
+          ));
+          const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'lambdaguard-priorities.csv';
+          a.click();
+          notify(`Exported ${currentRows.length} findings to CSV`);
+        };
+
+        setTimeout(() => {
+          $('#q').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); renderRows(); });
+          $('#sc').addEventListener('change', (e) => { state.scn = e.target.value; renderRows(); });
+          $('#tier').addEventListener('change', (e) => { state.tier = e.target.value; renderRows(); });
+          $('#exp').addEventListener('change', (e) => { state.exp = e.target.value; renderRows(); });
+          $('#clear-btn').addEventListener('click', resetFilters);
+          $('#export-btn').addEventListener('click', exportCsv);
+          $$('th[data-k]').forEach((th) => th.addEventListener('click', () => {
+            const k = th.dataset.k;
+            state.dir = state.key === k ? -state.dir : 1;
+            state.key = k;
+            renderRows();
+          }));
+          renderRows();
+        });
+
+        return `
+          ${pageHeader(
+            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Vulnerabilities' }],
+            'Prioritized Vulnerability Queue',
+            'Findings ordered by architecture-aware risk. Click or press Enter on any row to inspect factor scores and remediation.',
+            `<button id="export-btn" class="btn btn-secondary" type="button">Export CSV</button>`
+          )}
+
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <label class="field">Search
+                <input id="q" type="search" placeholder="CVE, package, component…" size="26">
+              </label>
+              <label class="field">Scenario
+                <select id="sc">
+                  <option value="">All scenarios</option>
+                  ${scenarios.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}
+                </select>
+              </label>
+              <label class="field">Priority Tier
+                <select id="tier">
+                  <option value="">All tiers</option>
+                  <option value="critical">Critical (≥ 70)</option>
+                  <option value="high">High (50–69)</option>
+                  <option value="medium">Medium (30–49)</option>
+                  <option value="low">Low (&lt; 30)</option>
+                </select>
+              </label>
+              <label class="field">Exposure
+                <select id="exp">
+                  <option value="">Any exposure</option>
+                  <option value="public">Public-facing only</option>
+                  <option value="private">Private only</option>
+                </select>
+              </label>
+            </div>
+            <div class="toolbar-group">
+              <span id="count-badge" class="tag" aria-live="polite">Loading…</span>
+              <button id="clear-btn" class="btn btn-ghost btn-sm" type="button" hidden>Reset filters</button>
+            </div>
+          </div>
+
+          <div class="tw">
+            <table>
+              <thead>
+                <tr>
+                  ${cols.map((c) => `<th scope="col" class="sortable" data-k="${c[0]}">${c[1]}<span class="sort-ind" aria-hidden="true"> ⇅</span></th>`).join('')}
+                  <th scope="col" aria-label="Expand details"></th>
+                </tr>
+              </thead>
+              <tbody id="tb"></tbody>
+            </table>
+          </div>`;
+      },
+
+      /* 3. TRACE (Recognition over Recall, Error Prevention, User Control) */
+      async trace(arg) {
+        const all = await apiGet('/priorities?method=arch');
+        const cveIds = [...new Set(all.map((v) => v.cve_id))].sort();
+        const quickPicks = [...new Set(all.slice(0, 6).map((v) => v.cve_id))];
+
+        setTimeout(async () => {
+          const go = () => {
+            const v = $('#cve').value.trim().toUpperCase();
+            if (!v) {
+              notify('Enter or select a CVE ID to trace');
+              $('#cve').focus();
+              return;
+            }
+            location.hash = '#trace/' + encodeURIComponent(v);
+          };
+          $('#go').addEventListener('click', go);
+          $('#cve').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+
+          const out = $('#res');
+          try {
+            if (!arg) {
+              const drawFull = async () => {
+                $('#pic').innerHTML = loadingView('Rendering security graph…');
+                const g = await apiGet('/graph?include_vulns=' + $('#iv').checked);
+                $('#pic').innerHTML = drawGraph(g.nodes, g.edges);
+              };
+              $('#iv').addEventListener('change', drawFull);
+              await drawFull();
+              return;
+            }
+
+            const r = await fetch('/trace/' + encodeURIComponent(arg));
+            if (r.status === 404) {
+              out.innerHTML = `<div class="alert alert-err">
+                <div><b>${esc(arg)}</b> was not found in the security graph. Pick a suggested CVE above or view the full graph.</div>
+                <a class="btn btn-secondary btn-sm" href="#trace">Show Full Graph</a>
+              </div>`;
+              return;
+            }
+            if (!r.ok) throw new Error('/trace returned HTTP ' + r.status);
+            const data = await r.json();
+
+            out.innerHTML = `
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2 style="margin:0">${esc(data.cve_id)}</h2>
+                    <p style="margin:6px 0 0;color:var(--ink-secondary)">${esc(data.summary)}</p>
+                  </div>
+                  <div class="chip-list">
+                    <span class="tag">CVSS ${data.cvss ?? '–'}${data.cvss_version ? ' v' + esc(data.cvss_version) : ''}</span>
+                    <span class="tag">EPSS ${data.epss != null ? (data.epss * 100).toFixed(2) + '%' : '–'}</span>
+                    <span class="tag low">Fix: ${esc(data.fixed_version || 'n/a')}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="panel">
+                  <h3>Affected Packages & Components</h3>
+                  <div class="tw">
+                    <table>
+                      <thead><tr><th scope="col">Package</th><th scope="col">Component</th><th scope="col">Arch Rank</th><th scope="col">CVSS Rank</th></tr></thead>
+                      <tbody>
+                        ${data.findings.map((f) => `<tr>
+                          <td>${esc(f.package)} ${esc(f.version)}</td>
+                          <td>${esc(f.component_name)} <span class="tag">${esc(f.component_type)}</span></td>
+                          <td><b>#${f.ranks.arch}</b></td>
+                          <td>#${f.ranks.cvss}</td>
+                        </tr>`).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="panel">
+                  <h3>Affected Functions & Blast Radius</h3>
+                  <div class="tw">
+                    <table>
+                      <thead><tr><th scope="col">Function</th><th scope="col">Exposure</th><th scope="col">IAM</th><th scope="col">Resources</th></tr></thead>
+                      <tbody>
+                        ${data.functions.map((f) => {
+                          const iam = IAM_LABELS[f.iam_level] || IAM_LABELS[0];
+                          return `<tr>
+                            <td><b>${esc(f.name)}</b><div class="mut" style="font-size:12px">via ${f.via.map(esc).join(', ')}</div></td>
+                            <td><span class="tag ${f.is_public ? 'crit' : 'low'}">${f.is_public ? 'PUBLIC' : 'PRIVATE'}</span></td>
+                            <td><span class="tag ${iam.cls}">${iam.label}</span></td>
+                            <td>${f.resources.map((x) => `<span class="tag ${x.sensitive ? 'high' : ''}" title="${esc(x.arn)}">${esc(x.label)}</span>`).join(' ') || '<span class="mut">None</span>'}</td>
+                          </tr>`;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <h3>Propagation Paths (${data.paths.length})</h3>
+                ${data.paths.map((p) => `<div class="path-item">${p.labels.map(esc).join(' → ')}</div>`).join('')}
+              </div>
+
+              <div class="panel">
+                <h3>Sub-Graph Visualization</h3>
+                <div class="tw" style="padding:12px;border:none;box-shadow:none">${drawGraph(data.graph.nodes, data.graph.edges)}</div>
+              </div>`;
+          } catch (e) {
+            out.innerHTML = `<div class="alert alert-err"><span>${esc(e.message)}</span></div>`;
+          }
+        });
+
+        const crumbs = [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Trace', href: '#trace' }];
+        if (arg) crumbs.push({ label: arg });
+
+        return `
+          ${pageHeader(
+            crumbs,
+            arg ? `Trace: ${arg}` : 'Security Graph & CVE Trace',
+            'Select a CVE to trace how a vulnerable package propagates through layers, functions, IAM roles, and cloud resources.',
+            arg ? `<a class="btn btn-secondary" href="#trace">← Full Security Graph</a>` : ''
+          )}
+
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <label class="field">CVE Identifier
+                <input id="cve" list="cves" placeholder="e.g. CVE-2024-3651" size="24" value="${esc(arg || '')}">
+                <datalist id="cves">${cveIds.map((i) => `<option value="${esc(i)}">`).join('')}</datalist>
+              </label>
+              <button id="go" class="btn btn-primary" type="button" style="align-self:flex-end">Trace CVE</button>
+            </div>
+            <div class="toolbar-group">
+              <span class="mut" style="font-size:12px;font-weight:600">Top CVEs:</span>
+              ${quickPicks.map((id) => `<a class="btn btn-secondary btn-sm" href="#trace/${encodeURIComponent(id)}">${esc(id)}</a>`).join('')}
+            </div>
+          </div>
+
+          <div id="res">
+            ${arg
+              ? loadingView(`Tracing ${arg} across security graph…`)
+              : `<div class="panel">
+                  <div class="panel-head">
+                    <h2 style="margin:0">Full Architecture Security Graph</h2>
+                    <label class="inline-check"><input type="checkbox" id="iv"> Include vulnerability nodes</label>
+                  </div>
+                  <div id="pic" class="tw" style="padding:12px;border:none;box-shadow:none">${loadingView('Loading graph…')}</div>
+                </div>`}
+          </div>`;
+      },
+
+      /* 4. ARCHITECTURE (Gestalt Proximity, Consistent Badges, UCD Hotspots) */
+      async architecture() {
+        const [fns, lays, vs] = await Promise.all([apiGet('/functions'), apiGet('/layers'), apiGet('/vulnerabilities')]);
+        const mine = (n) => vs.filter((v) => v.features.affected_functions.includes(n));
+
+        return `
+          ${pageHeader(
+            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Architecture' }],
+            'Serverless Architecture Inventory',
+            'Deployed AWS Lambda functions, shared layers, trigger exposure, IAM actions, and reachable data stores.',
+            `<a class="btn btn-secondary" href="#trace">Open Security Graph →</a>`
+          )}
+
+          <h2>Lambda Functions (${fns.length})</h2>
+          <div class="grid-3">
+            ${fns.map((f) => {
+              const pub = f.triggers.some((t) => t.public);
+              const findings = mine(f.name);
+              const bestRank = findings.length ? Math.min(...findings.map((v) => v.ranks.arch)) : null;
+              return `<article class="fn-card">
+                <div class="fn-card-head">
+                  <div>
+                    <b>${esc(f.name)}</b>
+                    <div class="mut" style="font-size:12px">${esc(f.runtime || 'Unknown runtime')}</div>
+                  </div>
+                  <span class="tag ${pub ? 'crit' : 'low'}">${pub ? 'PUBLIC' : 'PRIVATE'}</span>
+                </div>
+                <div>
+                  <div class="fn-section-lbl">Triggers</div>
+                  <div class="chip-list">${f.triggers.map((t) => `<span class="tag ${t.public ? 'crit' : ''}">${esc(t.type)}</span>`).join('') || '<span class="mut">None</span>'}</div>
+                </div>
+                <div>
+                  <div class="fn-section-lbl">Layers</div>
+                  <div class="chip-list">${(f.layers || []).map((l) => `<span class="tag">${esc(nm(l))}</span>`).join('') || '<span class="mut">None</span>'}</div>
+                </div>
+                <div>
+                  <div class="fn-section-lbl">IAM Actions</div>
+                  <div class="chip-list">${(f.iam.allowed_actions || []).map((a) => `<span class="tag ${a.includes('*') ? 'high' : ''}">${esc(a)}</span>`).join('') || '<span class="mut">Basic execution only</span>'}</div>
+                </div>
+                <div>
+                  <div class="fn-section-lbl">Reachable Resources</div>
+                  <div class="chip-list">${(f.resources || []).map((r) => `<span class="tag">${esc(nm(r))}</span>`).join('') || '<span class="mut">None</span>'}</div>
+                </div>
+                <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+                  <span class="mut" style="font-size:12px"><b>${findings.length}</b> finding(s)${bestRank ? ` · Top <b>#${bestRank}</b>` : ''}</span>
+                  <a class="btn btn-ghost btn-sm" href="#vulns">Inspect →</a>
+                </div>
+              </article>`;
+            }).join('')}
+          </div>
+
+          <h2>Shared Lambda Layers (${lays.length})</h2>
+          <div class="grid-3">
+            ${lays.map((l) => {
+              const users = fns.filter((f) => (f.layers || []).some((x) => nm(x).startsWith(l.name) || String(x).includes(l.name)));
+              const cnt = vs.filter((v) => v.component_name === l.name).length;
+              return `<article class="fn-card">
+                <div class="fn-card-head">
+                  <div>
+                    <b>${esc(l.name)}</b>
+                    <div class="mut" style="font-size:12px">${esc(l.description || 'Shared dependency layer')}</div>
+                  </div>
+                  <span class="tag ${users.length >= 2 ? 'high' : ''}">${users.length} function(s)</span>
+                </div>
+                <div>
+                  <div class="fn-section-lbl">Attached To</div>
+                  <div class="chip-list">${users.map((u) => `<span class="tag">${esc(u.name)}</span>`).join('') || '<span class="mut">Unused</span>'}</div>
+                </div>
+                <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border)">
+                  <span class="mut" style="font-size:12px"><b>${cnt}</b> vulnerability finding(s) in layer</span>
+                </div>
+              </article>`;
+            }).join('') || '<div class="empty-state">No Lambda layers discovered.</div>'}
+          </div>`;
+      },
+
+      /* 5. COMPARISON (Error Prevention on Top N, Visual Hierarchy, Feedback) */
+      async compare() {
+        const all = Object.fromEntries(await Promise.all(
+          Object.keys(METHODS).map(async (m) => [m, await apiGet('/priorities?method=' + m)])
+        ));
+        const maxN = all.arch.length;
+
+        const draw = () => {
+          let n = parseInt($('#n').value, 10);
+          if (isNaN(n) || n < 1) n = 1;
+          if (n > maxN) n = maxN;
+          if (String(n) !== $('#n').value) $('#n').value = n;
+
+          const top = (m) => all[m].slice(0, n);
+          const ids = (m) => new Set(top(m).map((i) => i.id));
+          const overlap = (m) => [...ids(m)].filter((x) => ids('arch').has(x)).length;
+
+          $('#ov').innerHTML = `Top-${n} overlap with Architecture-Aware: <b>CVSS Only: ${overlap('cvss')}/${n}</b> · <b>CVSS + EPSS: ${overlap('cvss_epss')}/${n}</b>`;
+
+          $('#lists').innerHTML = Object.keys(METHODS).map((m) => `
+            <div class="panel" style="margin-bottom:0">
+              <h3 style="margin-top:0">${METHODS[m]} (Top ${n})</h3>
+              <div class="tw">
+                <table>
+                  <thead><tr><th scope="col">Rank</th><th scope="col">Finding</th><th scope="col">Score</th></tr></thead>
+                  <tbody>
+                    ${top(m).map((i) => `<tr>
+                      <td><b>#${i.rank}</b></td>
+                      <td><a href="#trace/${encodeURIComponent(i.cve_id)}" style="color:var(--primary);text-decoration:none;font-weight:600">${esc(i.cve_id)}</a><div class="mut" style="font-size:12px">${esc(i.component_name)}</div></td>
+                      <td><b>${i.score}</b></td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>`).join('');
+
+          charts.forEach((c) => c.destroy());
+          charts = [];
+          if (!window.Chart) {
+            $('#chart-wrap').innerHTML = `<div class="alert alert-info"><span>Chart.js could not load (offline environment). Comparison tables remain fully functional.</span></div>`;
+            return;
+          }
+          const byId = Object.fromEntries(all.arch.map((i) => [i.id, i]));
+          const t = top('arch');
+          const colors = ['#94a3b8', '#d97706', '#1d4ed8'];
+          charts.push(new Chart($('#cv'), {
+            type: 'bar',
+            data: {
+              labels: t.map((i) => `${i.cve_id} (${i.component_name})`),
+              datasets: Object.keys(METHODS).map((m, k) => ({
+                label: METHODS[m],
+                backgroundColor: colors[k],
+                data: t.map((i) => byId[i.id].scores[m])
+              }))
+            },
+            options: {
+              responsive: true,
+              scales: {
+                y: { beginAtZero: true, max: 100, title: { display: true, text: 'Priority Score (0–100)' } },
+                x: { ticks: { maxRotation: 40 } }
+              }
+            }
+          }));
+        };
+
+        setTimeout(() => { $('#n').addEventListener('change', draw); draw(); });
+
+        return `
+          ${pageHeader(
+            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Comparison' }],
+            'Ranking Method Comparison',
+            'Compare how CVSS-only, CVSS+EPSS, and Architecture-Aware scoring prioritize the same findings.'
+          )}
+
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <label class="field">Top N Findings (1–${maxN})
+                <input id="n" type="number" min="1" max="${maxN}" value="${Math.min(10, maxN)}" style="width:110px">
+              </label>
+            </div>
+            <div id="ov" class="mut" style="font-size:13px"></div>
+          </div>
+
+          <div id="chart-wrap" class="panel">
+            <canvas id="cv" height="95" aria-label="Bar chart comparing prioritization scores"></canvas>
+          </div>
+
+          <div class="grid-3" id="lists"></div>`;
+      }
+    };
+
+    /* ========================================================================
+       ROUTER & LIVE API HEALTH CHECK
+       ======================================================================== */
+    async function route() {
+      const [rawPage, ...rest] = (location.hash || '#overview').slice(1).split('/');
+      const page = pages[rawPage] ? rawPage : 'overview';
+      const arg = decodeURIComponent(rest.join('/'));
+
+      $$('nav[aria-label="Primary"] a').forEach((a) => {
+        const active = a.dataset.page === page;
+        a.classList.toggle('on', active);
+        if (active) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+
+      charts.forEach((c) => c.destroy());
+      charts = [];
+
+      setApiStatus('busy', 'Loading…');
+      app.innerHTML = loadingView('Loading view data…');
+
+      try {
+        app.innerHTML = await pages[page](arg);
+        setApiStatus('ok', 'API Connected');
+      } catch (e) {
+        setApiStatus('err', 'API Offline');
+        app.innerHTML = `<div class="alert alert-err">
+          <div>
+            <b>Could not load data:</b> ${esc(e.message)}<br>
+            <span style="font-size:13px">Ensure the backend is running with <code>python -m backend.api.main</code> and open <code>http://127.0.0.1:8000</code>.</span>
+          </div>
+          <button class="btn btn-secondary btn-sm" type="button" onclick="location.reload()">Retry</button>
+        </div>`;
+      }
+    }
+
+    addEventListener('hashchange', route);
+    route();
+  </script>
+</body>
+</html>
