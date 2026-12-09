@@ -41,6 +41,44 @@
       --focus-ring: 0 0 0 3px rgba(29, 78, 216, .35);
       --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --meter-bg: #e2e8f0;
+      --row-hover: #f8faff;
+      --row-open: #eff6ff;
+      --th-hover: #edf2f7;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --ink: #f1f5f9;
+      --ink-secondary: #cbd5e1;
+      --muted: #94a3b8;
+      --border: #263244;
+      --border-strong: #3b4a62;
+
+      --nav-bg: #070b14;
+      --nav-ink: #cbd5e1;
+      --nav-active: #60a5fa;
+
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-soft: rgba(59, 130, 246, .16);
+
+      --crit-bg: rgba(239, 68, 68, .15); --crit-ink: #fca5a5; --crit-bd: rgba(239, 68, 68, .35);
+      --high-bg: rgba(249, 115, 22, .15); --high-ink: #fdba74; --high-bd: rgba(249, 115, 22, .35);
+      --med-bg:  rgba(234, 179, 8, .15);  --med-ink:  #fde047; --med-bd:  rgba(234, 179, 8, .35);
+      --low-bg:  rgba(16, 185, 129, .15); --low-ink:  #6ee7b7; --low-bd:  rgba(16, 185, 129, .35);
+      --neu-bg:  #1e293b; --neu-ink: #cbd5e1; --neu-bd: #334155;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+      --shadow-md: 0 4px 14px rgba(0, 0, 0, .5);
+      --focus-ring: 0 0 0 3px rgba(96, 165, 250, .4);
+      --meter-bg: #263244;
+      --row-hover: #172033;
+      --row-open: rgba(59, 130, 246, .12);
+      --th-hover: #273549;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -156,6 +194,32 @@
       padding: 5px 11px;
       border-radius: 999px;
       white-space: nowrap;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .18);
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+      white-space: nowrap;
+    }
+    .theme-btn:hover {
+      background: rgba(255, 255, 255, .16);
+      border-color: rgba(255, 255, 255, .32);
     }
     .dot {
       width: 8px; height: 8px; border-radius: 50%;
@@ -314,7 +378,7 @@
       border-radius: var(--radius-sm);
       font: inherit;
       color: var(--ink);
-      background: #fff;
+      background: var(--surface);
       transition: border-color .15s, box-shadow .15s;
     }
     input:focus, select:focus {
@@ -342,7 +406,7 @@
     .btn:active { transform: translateY(1px); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: #fff; color: var(--ink); border-color: var(--border-strong); }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
     .btn-secondary:hover { background: var(--surface-alt); border-color: var(--muted); }
     .btn-ghost { background: transparent; color: var(--primary); }
     .btn-ghost:hover { background: var(--primary-soft); }
@@ -369,8 +433,8 @@
     .tag.med  { background: var(--med-bg);  color: var(--med-ink);  border-color: var(--med-bd); }
     .tag.low  { background: var(--low-bg);  color: var(--low-ink);  border-color: var(--low-bd); }
 
-    .shift-up   { color: #b91c1c; font-weight: 700; }
-    .shift-down { color: #047857; font-weight: 700; }
+    .shift-up   { color: var(--crit-ink); font-weight: 700; }
+    .shift-down { color: var(--low-ink); font-weight: 700; }
     .shift-same { color: var(--muted); }
 
     .score-cell {
@@ -383,7 +447,7 @@
     .meter {
       flex: 1;
       height: 7px;
-      background: #e2e8f0;
+      background: var(--meter-bg);
       border-radius: 999px;
       overflow: hidden;
       min-width: 44px;
@@ -418,14 +482,14 @@
       user-select: none;
     }
     th.sortable { cursor: pointer; }
-    th.sortable:hover { background: #edf2f7; color: var(--ink); }
+    th.sortable:hover { background: var(--th-hover); color: var(--ink); }
     th.sort-active { color: var(--primary); background: var(--primary-soft); }
 
     tr.data-row { cursor: pointer; transition: background .12s; }
-    tr.data-row:hover { background: #f8faff; }
-    tr.data-row[aria-expanded="true"] { background: #eff6ff; }
+    tr.data-row:hover { background: var(--row-hover); }
+    tr.data-row[aria-expanded="true"] { background: var(--row-open); }
     tr.det-row td {
-      background: #f8fafc;
+      background: var(--surface-alt);
       padding: 16px 18px;
       border-bottom: 2px solid var(--border);
     }
@@ -480,7 +544,7 @@
       flex-wrap: wrap;
     }
     .alert-err { background: var(--crit-bg); color: var(--crit-ink); border-color: var(--crit-bd); }
-    .alert-info { background: var(--primary-soft); color: #1e3a8a; border-color: #bfdbfe; }
+    .alert-info { background: var(--primary-soft); color: var(--ink); border-color: var(--primary); }
 
     .empty-state {
       text-align: center;
@@ -586,9 +650,15 @@
         <a href="#compare" data-page="compare">Comparison</a>
       </nav>
 
-      <div id="api-status" class="status-pill" role="status" aria-live="polite">
-        <span class="dot busy" aria-hidden="true"></span>
-        <span>Connecting…</span>
+      <div class="topbar-actions">
+        <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false" aria-label="Switch to dark mode">
+          <span aria-hidden="true">🌙</span>
+          <span>Dark</span>
+        </button>
+        <div id="api-status" class="status-pill" role="status" aria-live="polite">
+          <span class="dot busy" aria-hidden="true"></span>
+          <span>Connecting…</span>
+        </div>
       </div>
     </div>
   </header>
@@ -763,7 +833,7 @@
       }).join('');
 
       const lg = Object.keys(TC).map((t, i) =>
-        `<g transform="translate(${i * 130 + 50},18)">${shape(t, 38, 20)}<text x="26" y="4" font-size="12" fill="#334155">${TN[t]}</text></g>`
+        `<g transform="translate(${i * 130 + 50},18)">${shape(t, 38, 20)}<text x="26" y="4" font-size="12" fill="currentColor">${TN[t]}</text></g>`
       ).join('');
 
       return `<svg class="gr" role="img" aria-label="Security propagation graph" viewBox="0 0 ${Wt} ${Hs}" style="width:100%;max-width:${Wt}px;height:auto">
@@ -1376,6 +1446,9 @@
           const byId = Object.fromEntries(all.arch.map((i) => [i.id, i]));
           const t = top('arch');
           const colors = ['#94a3b8', '#d97706', '#1d4ed8'];
+          const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          const tickColor = isDark ? '#cbd5e1' : '#334155';
+          const gridColor = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(15, 23, 42, 0.08)';
           charts.push(new Chart($('#cv'), {
             type: 'bar',
             data: {
@@ -1388,9 +1461,21 @@
             },
             options: {
               responsive: true,
+              plugins: {
+                legend: { labels: { color: tickColor } }
+              },
               scales: {
-                y: { beginAtZero: true, max: 100, title: { display: true, text: 'Priority Score (0–100)' } },
-                x: { ticks: { maxRotation: 40 } }
+                y: {
+                  beginAtZero: true,
+                  max: 100,
+                  ticks: { color: tickColor },
+                  grid: { color: gridColor },
+                  title: { display: true, text: 'Priority Score (0–100)', color: tickColor }
+                },
+                x: {
+                  ticks: { maxRotation: 40, color: tickColor },
+                  grid: { color: gridColor }
+                }
               }
             }
           }));
@@ -1457,6 +1542,37 @@
         </div>`;
       }
     }
+
+    /* ========================================================================
+       THEME MANAGEMENT (Persistence, System Preference, Live Chart Sync)
+       ======================================================================== */
+    function applyTheme(theme, announce = false) {
+      const dark = theme === 'dark';
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      const btn = $('#theme-toggle');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(dark));
+        btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+        btn.innerHTML = dark
+          ? '<span aria-hidden="true">☀️</span><span>Light</span>'
+          : '<span aria-hidden="true">🌙</span><span>Dark</span>';
+      }
+      localStorage.setItem('lg-theme', dark ? 'dark' : 'light');
+      if (announce) {
+        notify(`Switched to ${dark ? 'dark' : 'light'} mode`);
+        if (location.hash.startsWith('#compare')) route();
+      }
+    }
+
+    (() => {
+      const saved = localStorage.getItem('lg-theme');
+      const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+      applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+      $('#theme-toggle')?.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark', true);
+      });
+    })();
 
     addEventListener('hashchange', route);
     route();
