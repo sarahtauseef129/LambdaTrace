@@ -1,4 +1,4 @@
-# LambdaGuard dashboard
+# LambdaTrace dashboard
 
 Plain HTML + JS (Chart.js from a CDN, so it needs internet for the chart). No build step.
 

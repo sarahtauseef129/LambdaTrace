@@ -1,4 +1,4 @@
-"""LambdaGuard API.
+"""LambdaTrace API.
 
     python -m backend.api.main            # http://127.0.0.1:8000  (docs at /docs)
     python -m backend.api.main --port 9000
@@ -16,7 +16,7 @@ from backend.api import data
 from backend.api.data import ROOT
 from backend.graph.trace import node_label, trace_cve
 
-app = FastAPI(title="LambdaGuard API", version="1.0")
+app = FastAPI(title="LambdaTrace API", version="1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LambdaGuard — Serverless Vulnerability Prioritization</title>
+  <title>LambdaTrace — Serverless Vulnerability Prioritization</title>
   <style>
     /* ==========================================================================
        1. DESIGN TOKENS (Consistency, Visual Hierarchy, WCAG AA Contrast)
@@ -657,7 +657,7 @@
     <div class="topbar-inner">
       <a class="brand" href="#overview">
         <span aria-hidden="true">🛡</span>
-        <span>LambdaGuard</span>
+        <span>LambdaTrace</span>
         <span class="brand-badge">Prioritization</span>
       </a>
 
@@ -683,7 +683,7 @@
   </header>
 
   <main id="main-content" tabindex="-1" aria-live="polite">
-    <div class="loading-box"><div class="spinner" aria-hidden="true"></div><span>Initializing LambdaGuard console…</span></div>
+    <div class="loading-box"><div class="spinner" aria-hidden="true"></div><span>Initializing LambdaTrace console…</span></div>
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -891,7 +891,7 @@
 
         return `
           ${pageHeader(
-            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Overview' }],
+            [{ label: 'LambdaTrace', href: '#overview' }, { label: 'Overview' }],
             'Serverless Risk Posture',
             'Architecture-aware vulnerability prioritization combining CVSS, EPSS, exposure, layer sharing, and IAM blast radius.',
             `<a class="btn btn-primary" href="#vulns">Triage All Findings →</a>`
@@ -1119,7 +1119,7 @@
           const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = 'lambdaguard-priorities.csv';
+          a.download = 'lambdatrace-priorities.csv';
           a.click();
           notify(`Exported ${currentRows.length} findings to CSV`);
         };
@@ -1142,7 +1142,7 @@
 
         return `
           ${pageHeader(
-            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Vulnerabilities' }],
+            [{ label: 'LambdaTrace', href: '#overview' }, { label: 'Vulnerabilities' }],
             'Prioritized Vulnerability Queue',
             'Findings ordered by architecture-aware risk. Click or press Enter on any row to inspect factor scores and remediation.',
             `<button id="export-btn" class="btn btn-secondary" type="button">Export CSV</button>`
@@ -1306,7 +1306,7 @@
           }
         });
 
-        const crumbs = [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Trace', href: '#trace' }];
+        const crumbs = [{ label: 'LambdaTrace', href: '#overview' }, { label: 'Trace', href: '#trace' }];
         if (arg) crumbs.push({ label: arg });
 
         return `
@@ -1351,7 +1351,7 @@
 
         return `
           ${pageHeader(
-            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Architecture' }],
+            [{ label: 'LambdaTrace', href: '#overview' }, { label: 'Architecture' }],
             'Serverless Architecture Inventory',
             'Deployed AWS Lambda functions, shared layers, trigger exposure, IAM actions, and reachable data stores.',
             `<a class="btn btn-secondary" href="#trace">Open Security Graph →</a>`
@@ -1504,7 +1504,7 @@
 
         return `
           ${pageHeader(
-            [{ label: 'LambdaGuard', href: '#overview' }, { label: 'Comparison' }],
+            [{ label: 'LambdaTrace', href: '#overview' }, { label: 'Comparison' }],
             'Ranking Method Comparison',
             'Compare how CVSS-only, CVSS+EPSS, and Architecture-Aware scoring prioritize the same findings.'
           )}
