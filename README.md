@@ -10,7 +10,6 @@ It compares three ranking methods:
 - **CVSS + EPSS**
 - **Architecture-Aware** (the LambdaTrace score)
 
-> Formerly named LambdaGuard. Some resource names and tags (for example `Project: lambdaguard` in `infra/`) still use the old name.
 
 ## Features
 
