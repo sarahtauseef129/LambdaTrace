@@ -1471,7 +1471,7 @@
           charts.push(new Chart($('#cv'), {
             type: 'bar',
             data: {
-              labels: t.map((i) => `${i.cve_id} (${i.component_name})`),
+              labels: t.map((i) => [i.cve_id, i.component_name]),
               datasets: Object.keys(METHODS).map((m, k) => ({
                 label: METHODS[m],
                 backgroundColor: colors[k],
